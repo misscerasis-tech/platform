@@ -1,0 +1,236 @@
+export type Priority = "P0" | "P1" | "P2" | "P3";
+export type RiskLevel = "None" | "Low" | "Medium" | "High" | "Critical";
+export type TaskStatus =
+  | "Action Required"
+  | "Waiting Customer"
+  | "Waiting Internal"
+  | "Scheduled"
+  | "Blocked"
+  | "Completed"
+  | "Cancelled";
+
+export type ProjectStage =
+  | "Lead"
+  | "Contacted"
+  | "Replied"
+  | "Qualified"
+  | "Product Intro"
+  | "Business Meeting"
+  | "Sample Requested"
+  | "Sample Sent"
+  | "Sample Testing"
+  | "Quotation"
+  | "Market Research"
+  | "Certification"
+  | "Negotiation"
+  | "Contract Review"
+  | "Contract Signed"
+  | "Payment"
+  | "Shipment"
+  | "Launch Preparation"
+  | "First Sales"
+  | "Monthly Operation"
+  | "Reorder"
+  | "Low Sales Recovery"
+  | "Renewal"
+  | "Paused"
+  | "Terminated";
+
+export type EventType =
+  | "Lead Created"
+  | "Customer Reply"
+  | "Qualification Info"
+  | "Product Interest"
+  | "Sample Request"
+  | "Sample Sent"
+  | "Sample Received"
+  | "Sample Feedback"
+  | "Quotation Requested"
+  | "Quotation Sent"
+  | "Price Objection"
+  | "Certification Question"
+  | "Contract Sent"
+  | "Contract Review"
+  | "Contract Signed"
+  | "Payment Commitment"
+  | "Payment Received"
+  | "Shipment"
+  | "Launch Plan"
+  | "Marketing Plan"
+  | "Sales Data"
+  | "Inventory Update"
+  | "Low Sales Issue"
+  | "After-sales Issue"
+  | "Competitor Info"
+  | "Channel Conflict"
+  | "No Reply"
+  | "Meeting Note";
+
+export interface Country {
+  id: string;
+  name: string;
+  chineseName: string;
+  aliases: string[];
+  region: string;
+  timezone: string;
+  workingDays: number[];
+  weekendDays: number[];
+  priorityMarket: boolean;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  category: string;
+  aliases: string[];
+  certification: string[];
+  recommendedPriceRange: string;
+}
+
+export interface Customer {
+  id: string;
+  companyName: string;
+  countryId: string;
+  tier: "A" | "B" | "C" | "Watch";
+  businessType: string[];
+  channelCapability: string[];
+  responseSpeed: "Fast" | "Normal" | "Slow" | "Unstable";
+  investmentLevel: "High" | "Medium" | "Low" | "Unknown";
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  customerId: string;
+  countryId: string;
+  productId: string;
+  type: string;
+  currentStage: ProjectStage;
+  stageStatus: "Active" | "Paused" | "Blocked" | "Won" | "Lost" | "Dormant";
+  priority: Priority;
+  healthScore: number;
+  healthLevel: "Green" | "Yellow" | "Red";
+  riskLevel: RiskLevel;
+  nextAction: string;
+  nextActionDue: string;
+  lastActivityAt: string;
+  expectedValue: number;
+}
+
+export interface Task {
+  id: string;
+  name: string;
+  projectId: string;
+  type: "Follow Up" | "Prepare" | "Ask" | "Send" | "Check" | "Internal" | "Customer Form" | "Review";
+  status: TaskStatus;
+  priority: Priority;
+  dueDate: string;
+  deadlineType: "Hard Deadline" | "Recommended Follow-up";
+  reminderLevel: "Normal" | "Important" | "Risk Alert";
+  reason: string;
+}
+
+export interface RiskEvent {
+  id: string;
+  projectId: string;
+  type:
+    | "Stalled Project"
+    | "No Reply"
+    | "Inventory Risk"
+    | "Sell-through Drop"
+    | "Price Risk"
+    | "Marketing Not Prepared"
+    | "Channel Conflict"
+    | "Missing Decision Maker"
+    | "Marketing Ineffective";
+  level: RiskLevel;
+  reason: string;
+  recommendedAction: string;
+  dueDate: string;
+}
+
+export interface MarketEvent {
+  id: string;
+  countryId: string;
+  name: string;
+  eventType: "Holiday" | "E-commerce" | "Trade Show" | "Sports" | "Campaign" | "Policy" | "Manual Note";
+  eventDate: string;
+  prepStartDate: string;
+  importance: "High" | "Medium" | "Low";
+  suggestedAction: string;
+}
+
+export interface KnowledgeItem {
+  id: string;
+  title: string;
+  type: "Customer" | "Country" | "Product" | "Objection" | "Template" | "Lesson";
+  summary: string;
+  relatedProjectId?: string;
+  relatedCountryId?: string;
+  status: "Active" | "Needs Review" | "Deprecated";
+}
+
+export interface WorkspaceData {
+  countries: Country[];
+  products: Product[];
+  customers: Customer[];
+  projects: Project[];
+  tasks: Task[];
+  risks: RiskEvent[];
+  marketEvents: MarketEvent[];
+  knowledge: KnowledgeItem[];
+}
+
+export interface EntityMatch {
+  matchedId: string | null;
+  displayName: string | null;
+  confidence: number;
+  alternatives: string[];
+  resolutionNote: string;
+}
+
+export interface RecommendedAction {
+  taskName: string;
+  status: TaskStatus;
+  priority: Priority;
+  dueDate: string;
+  dueLabel: string;
+  reason: string;
+  afterDone?: string;
+}
+
+export interface ParseResult {
+  parserMode: "local_rules" | "openai" | "local_fallback";
+  parserNote: string;
+  rawActivity: {
+    rawText: string;
+    sourceChannel: "Manual";
+    activityTime: string;
+    language: "zh" | "en" | "mixed";
+  };
+  entityResolution: {
+    customer: EntityMatch;
+    project: EntityMatch;
+    country: EntityMatch;
+    product: EntityMatch;
+  };
+  structuredEvent: {
+    eventType: EventType;
+    suggestedStage: ProjectStage;
+    customerIntent: string;
+    customerCommitment: string | null;
+    blockedReason: string | null;
+    commitmentDate: string | null;
+    riskSignals: string[];
+    missingInfo: string[];
+  };
+  recommendedActions: RecommendedAction[];
+  writePolicy: {
+    canAutoCreateActivity: boolean;
+    canAutoCreateTasks: boolean;
+    canUpdateProjectStage: boolean;
+    needsUserConfirmation: boolean;
+    confirmationQuestions: string[];
+  };
+}
+

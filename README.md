@@ -1,6 +1,6 @@
 # Overseas BD AI Operating System V1
 
-当前状态：Phase 0，需求架构确认、数据模型、原型页面。
+当前状态：Phase 1，本地 AI 工作台、规则引擎、AI 快速输入闭环。
 
 本阶段不进入正式编码，目标是先确认以下四件事：
 
@@ -18,21 +18,56 @@
 - [AI 输入解析流程](outputs/phase0_ai_input_flow.md)
 - [需要确认的信息清单](outputs/phase0_confirmation_checklist.md)
 
+## Phase 1 当前交付
+
+- 本地 Today Dashboard。
+- AI Quick Record 输入框。
+- 本地规则解析器，支持样机、合同、付款、动销、库存、营销活动、低动销改善等事件。
+- 解析 API：`/api/parse`。
+- 示例国家、客户、产品、项目、任务、风险和市场节点。
+- OpenAI 解析适配层：有密钥时可启用，没密钥时自动使用本地规则。
+- 飞书表结构适配草案。
+- 自动测试覆盖 5 个核心自然语言场景。
+- [Phase 1 状态与接入清单](outputs/phase1_status.md)
+
+## 本地运行
+
+```bash
+npm install
+npm run dev
+```
+
+默认地址：
+
+```text
+http://localhost:3000
+```
+
+验证：
+
+```bash
+npm run test
+npm run typecheck
+npm run build
+```
+
 ## 版本策略
 
 - `v0.1-phase0`: 架构、数据模型、规则引擎、原型确认版。
-- `v0.2-phase1-base`: 飞书多维表格基础库、任务系统、AI 输入入口。
+- `v0.2-phase1-base`: 本地 Dashboard、任务系统、AI 输入入口、规则引擎。
 - `v0.3-phase1-briefing`: 今日 AI Briefing、提醒、知识沉淀。
 - `v0.4-phase2-growth`: Pipeline、风险分析、客户表单、客户评分。
 - `v1.0`: 可每日稳定使用的 Overseas BD AI Operating System。
 
 ## Phase 1 进入条件
 
-进入编码前需要确认：
+真实接入飞书前需要确认：
 
-- 是否采用飞书多维表格作为 V1 主数据库。
-- 是否同意以 Project 作为核心业务对象。
-- 是否同意当前阶段、任务状态、风险等级、提醒等级的枚举。
-- 是否先做单用户版本，并保留未来团队权限字段。
-- 是否接受先用飞书机器人加手动输入，后续再接入 Email、浏览器插件、WhatsApp 等信息源。
+- 飞书或 Lark 环境。
+- 自建应用 App ID 和 App Secret。
+- 多维表格 App Token。
+- 机器人 Webhook URL。
+- OpenAI API Key。
+- 首批真实客户、项目、产品数据。
 
+敏感配置不要写进 Git。项目已提供 `.env.example` 作为本地配置模板。

@@ -130,6 +130,18 @@ export interface Task {
   reason: string;
 }
 
+export interface ActivityRecord {
+  id: string;
+  rawText: string;
+  sourceChannel: "Manual";
+  activityTime: string;
+  customerId: string | null;
+  projectId: string | null;
+  productId: string | null;
+  eventType: EventType;
+  needsConfirmation: boolean;
+}
+
 export interface RiskEvent {
   id: string;
   projectId: string;
@@ -175,6 +187,7 @@ export interface WorkspaceData {
   products: Product[];
   customers: Customer[];
   projects: Project[];
+  activities: ActivityRecord[];
   tasks: Task[];
   risks: RiskEvent[];
   marketEvents: MarketEvent[];
@@ -233,4 +246,3 @@ export interface ParseResult {
     confirmationQuestions: string[];
   };
 }
-

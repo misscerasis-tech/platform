@@ -23,21 +23,21 @@ describe("parseWithLocalRules", () => {
 
     expect(result.entityResolution.country.matchedId).toBe("MKT-SA");
     expect(result.structuredEvent.eventType).toBe("Sample Request");
-    expect(result.structuredEvent.missingInfo).toContain("Receiver address");
+    expect(result.structuredEvent.missingInfo).toContain("收件地址");
   });
 
   it("detects contract review", () => {
     const result = parseWithLocalRules("客户已经收到合同，正在内部审核。", activityTime, seedWorkspace);
 
     expect(result.structuredEvent.eventType).toBe("Contract Review");
-    expect(result.recommendedActions[0].dueLabel).toBe("7 calendar days");
+    expect(result.recommendedActions[0].dueLabel).toBe("7 个自然日");
   });
 
   it("detects inventory risk", () => {
     const result = parseWithLocalRules("客户这个月只卖了20台，库存还有180台。", activityTime, seedWorkspace);
 
     expect(result.structuredEvent.eventType).toBe("Inventory Update");
-    expect(result.structuredEvent.riskSignals).toContain("Inventory risk");
+    expect(result.structuredEvent.riskSignals).toContain("库存风险");
   });
 
   it("detects marketing ineffective before generic sales data", () => {
@@ -48,4 +48,3 @@ describe("parseWithLocalRules", () => {
     expect(result.recommendedActions[0].priority).toBe("P0");
   });
 });
-

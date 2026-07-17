@@ -12,7 +12,7 @@ export function parseWithLocalRules(rawText: string, activityTime: string, works
 
   const partial = {
     parserMode: "local_rules" as const,
-    parserNote: "Parsed with local business rules. Add OpenAI credentials to enable semantic parsing.",
+    parserNote: "已使用本地业务规则解析。配置 OpenAI 密钥后可启用语义解析。",
     rawActivity: {
       rawText,
       sourceChannel: "Manual" as const,
@@ -55,7 +55,7 @@ function resolveCountry(rawText: string, countries: Country[]): EntityMatch {
     .filter((item) => item.matched);
 
   if (matches.length === 1) {
-    return match(matches[0].country.id, matches[0].country.name, 0.92, [], "Country mentioned in text.");
+    return match(matches[0].country.id, matches[0].country.name, 0.92, [], "文本中明确提到了该国家。");
   }
 
   if (matches.length > 1) {
@@ -64,22 +64,22 @@ function resolveCountry(rawText: string, countries: Country[]): EntityMatch {
       matches[0].country.name,
       0.74,
       matches.slice(1).map((item) => item.country.name),
-      "Multiple country signals found."
+      "文本中出现了多个国家信号。"
     );
   }
 
-  return match(null, null, 0.2, countries.slice(0, 4).map((country) => country.name), "No explicit country found.");
+  return match(null, null, 0.2, countries.slice(0, 4).map((country) => country.name), "未识别到明确国家。");
 }
 
 function resolveCustomer(rawText: string, customers: Customer[], countries: Country[], matchedCountryId: string | null): EntityMatch {
   const text = normalize(rawText);
   const direct = customers.find((customer) => text.includes(normalize(customer.companyName)));
-  if (direct) return match(direct.id, direct.companyName, 0.94, [], "Customer name found in text.");
+  if (direct) return match(direct.id, direct.companyName, 0.94, [], "文本中明确提到了客户名称。");
 
   if (matchedCountryId) {
     const candidates = customers.filter((customer) => customer.countryId === matchedCountryId);
     if (candidates.length === 1) {
-      return match(candidates[0].id, candidates[0].companyName, 0.72, [], "Single active customer in matched country.");
+      return match(candidates[0].id, candidates[0].companyName, 0.72, [], "该国家当前只有一个活跃客户候选。");
     }
 
     if (candidates.length > 1) {
@@ -88,7 +88,7 @@ function resolveCustomer(rawText: string, customers: Customer[], countries: Coun
         candidates[0].companyName,
         0.55,
         candidates.slice(1).map((customer) => customer.companyName),
-        "Country matched, but multiple customers are possible."
+        "已识别国家，但存在多个可能客户。"
       );
     }
   }
@@ -109,13 +109,13 @@ function resolveProduct(rawText: string, products: Product[]): EntityMatch {
     return names.some((name) => text.includes(name));
   });
 
-  if (matches.length === 1) return match(matches[0].id, matches[0].name, 0.9, [], "Product mentioned in text.");
+  if (matches.length === 1) return match(matches[0].id, matches[0].name, 0.9, [], "文本中明确提到了产品。");
 
   if (matches.length > 1) {
-    return match(matches[0].id, matches[0].name, 0.7, matches.slice(1).map((product) => product.name), "Multiple product signals found.");
+    return match(matches[0].id, matches[0].name, 0.7, matches.slice(1).map((product) => product.name), "文本中出现多个产品信号。");
   }
 
-  return match(null, null, 0.35, products.map((product) => product.name), "No explicit product found.");
+  return match(null, null, 0.35, products.map((product) => product.name), "未识别到明确产品。");
 }
 
 function resolveProject(
@@ -127,7 +127,7 @@ function resolveProject(
 ): EntityMatch {
   const text = normalize(rawText);
   const direct = projects.find((project) => text.includes(normalize(project.name)));
-  if (direct) return match(direct.id, direct.name, 0.94, [], "Project name found in text.");
+  if (direct) return match(direct.id, direct.name, 0.94, [], "文本中明确提到了项目名称。");
 
   const candidates = projects.filter((project) => {
     if (customerId && project.customerId !== customerId) return false;
@@ -136,13 +136,13 @@ function resolveProject(
     return customerId || countryId || productId;
   });
 
-  if (candidates.length === 1) return match(candidates[0].id, candidates[0].name, 0.84, [], "Unique project matched from available entities.");
+  if (candidates.length === 1) return match(candidates[0].id, candidates[0].name, 0.84, [], "根据已识别实体匹配到唯一项目。");
 
   if (candidates.length > 1) {
-    return match(candidates[0].id, candidates[0].name, 0.56, candidates.slice(1).map((project) => project.name), "Multiple projects are possible.");
+    return match(candidates[0].id, candidates[0].name, 0.56, candidates.slice(1).map((project) => project.name), "存在多个可能项目。");
   }
 
-  return match(null, null, 0.22, projects.slice(0, 5).map((project) => project.name), "No project could be matched confidently.");
+  return match(null, null, 0.22, projects.slice(0, 5).map((project) => project.name), "未能高置信度匹配项目。");
 }
 
 function detectLanguage(rawText: string): ParseResult["rawActivity"]["language"] {
@@ -172,6 +172,5 @@ function match(matchedId: string | null, displayName: string | null, confidence:
 
 function countryFallbackNote(countryId: string | null, countries: Country[]) {
   const country = countries.find((item) => item.id === countryId);
-  return country ? `Country matched to ${country.name}, but no customer could be selected confidently.` : "No customer signal found.";
+  return country ? `已匹配到 ${country.name}，但客户仍不明确。` : "未识别到客户信号。";
 }
-

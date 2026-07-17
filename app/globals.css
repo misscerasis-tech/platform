@@ -265,6 +265,29 @@ textarea:focus {
   border-color: var(--line-strong);
 }
 
+.localStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.localStats span,
+.localStats button {
+  min-height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfd;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 5px 9px;
+}
+
+.localStats button:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
 .grid {
   display: grid;
   gap: 18px;
@@ -304,6 +327,7 @@ textarea:focus {
 
 .taskRow,
 .riskRow,
+.pendingRow,
 .marketItem,
 .tableRow,
 .actionCard,
@@ -327,8 +351,17 @@ textarea:focus {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
+.pendingRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 11px;
+}
+
 .taskRow strong,
 .riskRow strong,
+.pendingRow strong,
 .marketItem strong,
 .tableRow strong,
 .actionCard strong,
@@ -341,6 +374,7 @@ textarea:focus {
 
 .taskRow span,
 .riskRow span,
+.pendingRow span,
 .marketItem span,
 .tableRow span,
 .actionCard span,
@@ -357,6 +391,7 @@ textarea:focus {
 
 .taskRow span,
 .riskRow span,
+.pendingRow span,
 .taskRow small,
 .riskRow small {
   display: block;
@@ -510,6 +545,28 @@ textarea:focus {
   font-size: 18px;
 }
 
+.parseActionsTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconButton {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfd;
+  color: var(--muted);
+}
+
+.iconButton:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
 .parseGrid,
 .parseDetails {
   display: grid;
@@ -555,6 +612,35 @@ textarea:focus {
   color: var(--red);
   background: var(--red-soft);
   border-color: #fecaca;
+}
+
+.parseFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.compactButton,
+.secondaryButton {
+  min-height: 38px;
+  padding: 0 14px;
+}
+
+.secondaryButton {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fbfcfd;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.secondaryButton:hover {
+  border-color: #aebbc6;
+  background: #f3f6f8;
 }
 
 .riskEyebrow {
@@ -604,10 +690,15 @@ textarea:focus {
 }
 
 .errorLine,
+.successLine,
 .emptyLine {
   margin-top: 12px;
   color: var(--red);
   font-size: 13px;
+}
+
+.successLine {
+  color: var(--green);
 }
 
 .emptyLine {
@@ -680,4 +771,3 @@ textarea:focus {
     grid-column: 2;
   }
 }
-

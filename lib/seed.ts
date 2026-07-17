@@ -179,7 +179,7 @@ export const seedWorkspace: WorkspaceData = {
       healthScore: 72,
       healthLevel: "Yellow",
       riskLevel: "Medium",
-      nextAction: "Confirm Wi-Fi bands so deposit can move",
+      nextAction: "确认 Wi-Fi 频段，解除定金付款阻塞",
       nextActionDue: iso(0, 18),
       lastActivityAt: iso(-1, 16),
       expectedValue: 180000
@@ -197,7 +197,7 @@ export const seedWorkspace: WorkspaceData = {
       healthScore: 78,
       healthLevel: "Green",
       riskLevel: "Low",
-      nextAction: "Check Hebrew test status",
+      nextAction: "确认希伯来语测试进度",
       nextActionDue: iso(1),
       lastActivityAt: iso(-3, 12),
       expectedValue: 90000
@@ -215,7 +215,7 @@ export const seedWorkspace: WorkspaceData = {
       healthScore: 66,
       healthLevel: "Yellow",
       riskLevel: "Medium",
-      nextAction: "Confirm sample receiver and testing plan",
+      nextAction: "确认样机收件人与测试计划",
       nextActionDue: iso(1),
       lastActivityAt: iso(-2, 10),
       expectedValue: 260000
@@ -233,7 +233,7 @@ export const seedWorkspace: WorkspaceData = {
       healthScore: 74,
       healthLevel: "Yellow",
       riskLevel: "Medium",
-      nextAction: "Collect pop-up plan details",
+      nextAction: "收集快闪店计划细节",
       nextActionDue: iso(2),
       lastActivityAt: iso(-1, 11),
       expectedValue: 120000
@@ -251,7 +251,7 @@ export const seedWorkspace: WorkspaceData = {
       healthScore: 38,
       healthLevel: "Red",
       riskLevel: "High",
-      nextAction: "Review ad spend and sell-through gap",
+      nextAction: "复盘广告投入与动销差距",
       nextActionDue: iso(0, 17),
       lastActivityAt: iso(-8, 15),
       expectedValue: 75000
@@ -269,16 +269,17 @@ export const seedWorkspace: WorkspaceData = {
       healthScore: 49,
       healthLevel: "Red",
       riskLevel: "High",
-      nextAction: "Restart quotation discussion",
+      nextAction: "重新激活报价沟通",
       nextActionDue: iso(1),
       lastActivityAt: iso(-25, 9),
       expectedValue: 45000
     }
   ],
+  activities: [],
   tasks: [
     {
       id: "TSK-001",
-      name: "Confirm Wi-Fi bands for Russia Distributor",
+      name: "确认 Russia Distributor 的 Wi-Fi 频段",
       projectId: "PRJ-RU-A-001",
       type: "Check",
       status: "Action Required",
@@ -286,11 +287,11 @@ export const seedWorkspace: WorkspaceData = {
       dueDate: iso(0, 18),
       deadlineType: "Hard Deadline",
       reminderLevel: "Risk Alert",
-      reason: "Deposit is blocked by technical confirmation."
+      reason: "客户定金付款被技术确认事项阻塞。"
     },
     {
       id: "TSK-002",
-      name: "Check Hebrew test status",
+      name: "确认以色列客户希伯来语测试进度",
       projectId: "PRJ-IL-A-002",
       type: "Follow Up",
       status: "Action Required",
@@ -298,11 +299,11 @@ export const seedWorkspace: WorkspaceData = {
       dueDate: iso(1),
       deadlineType: "Recommended Follow-up",
       reminderLevel: "Important",
-      reason: "Sample testing feedback is expected this week."
+      reason: "样机测试反馈预计本周返回。"
     },
     {
       id: "TSK-003",
-      name: "Ask Brazil Partner for pop-up plan details",
+      name: "向 Brazil Partner 确认快闪店计划细节",
       projectId: "PRJ-BR-A-004",
       type: "Ask",
       status: "Action Required",
@@ -310,11 +311,11 @@ export const seedWorkspace: WorkspaceData = {
       dueDate: iso(2),
       deadlineType: "Recommended Follow-up",
       reminderLevel: "Important",
-      reason: "Campaign execution needs date, location, SKU and material plan."
+      reason: "活动执行需要明确时间、地点、SKU 和物料安排。"
     },
     {
       id: "TSK-004",
-      name: "Collect Mexico sell-through and ad metrics",
+      name: "收集墨西哥动销与广告投放数据",
       projectId: "PRJ-MX-A-005",
       type: "Review",
       status: "Action Required",
@@ -322,11 +323,11 @@ export const seedWorkspace: WorkspaceData = {
       dueDate: iso(0, 17),
       deadlineType: "Hard Deadline",
       reminderLevel: "Risk Alert",
-      reason: "Ad spend did not translate into sales lift."
+      reason: "广告投入没有明显转化为销量提升。"
     },
     {
       id: "TSK-005",
-      name: "Wait for Saudi receiver details",
+      name: "等待沙特客户补充样机收件信息",
       projectId: "PRJ-SA-B-003",
       type: "Follow Up",
       status: "Waiting Customer",
@@ -334,7 +335,7 @@ export const seedWorkspace: WorkspaceData = {
       dueDate: iso(1),
       deadlineType: "Recommended Follow-up",
       reminderLevel: "Important",
-      reason: "Sample sending is blocked by missing receiver details."
+      reason: "样机寄送缺少收件人和地址信息。"
     }
   ],
   risks: [
@@ -343,8 +344,8 @@ export const seedWorkspace: WorkspaceData = {
       projectId: "PRJ-MX-A-005",
       type: "Marketing Ineffective",
       level: "High",
-      reason: "Customer reported no obvious sales growth after ad investment.",
-      recommendedAction: "Collect campaign data and rebuild the recovery plan.",
+      reason: "客户反馈广告投入后销量没有明显增长。",
+      recommendedAction: "收集投放数据，并重建低动销改善方案。",
       dueDate: iso(0, 17)
     },
     {
@@ -352,8 +353,8 @@ export const seedWorkspace: WorkspaceData = {
       projectId: "PRJ-AE-C-006",
       type: "No Reply",
       level: "High",
-      reason: "No meaningful activity for 25 days in quotation stage.",
-      recommendedAction: "Send a reactivation message or decide whether to pause.",
+      reason: "报价阶段已有 25 天没有有效推进。",
+      recommendedAction: "发送重新激活消息，或判断是否暂停该项目。",
       dueDate: iso(1)
     },
     {
@@ -361,8 +362,8 @@ export const seedWorkspace: WorkspaceData = {
       projectId: "PRJ-SA-B-003",
       type: "Stalled Project",
       level: "Medium",
-      reason: "Sample request exists but shipment details are not complete.",
-      recommendedAction: "Ask for receiver, address and testing owner.",
+      reason: "客户已提出样机需求，但寄送信息尚未完整。",
+      recommendedAction: "补问收件人、地址和测试负责人。",
       dueDate: iso(1)
     }
   ],
@@ -370,62 +371,61 @@ export const seedWorkspace: WorkspaceData = {
     {
       id: "MCE-001",
       countryId: "MKT-SA",
-      name: "Saudi retail holiday campaign window",
+      name: "沙特零售节日营销准备窗口",
       eventType: "Holiday",
       eventDate: iso(45),
       prepStartDate: iso(0),
       importance: "High",
-      suggestedAction: "Confirm campaign plan, hero SKU, material deadline and bundle policy."
+      suggestedAction: "确认营销计划、主推 SKU、物料截止时间和组合销售政策。"
     },
     {
       id: "MCE-002",
       countryId: "MKT-BR",
-      name: "Brazil pop-up planning window",
+      name: "巴西快闪店筹备窗口",
       eventType: "Campaign",
       eventDate: iso(30),
       prepStartDate: iso(2),
       importance: "High",
-      suggestedAction: "Lock city, retail partner, staffing and demo material."
+      suggestedAction: "锁定城市、零售合作方、人员安排和演示物料。"
     },
     {
       id: "MCE-003",
       countryId: "MKT-MX",
-      name: "Mexico e-commerce review checkpoint",
+      name: "墨西哥电商投放复盘节点",
       eventType: "E-commerce",
       eventDate: iso(14),
       prepStartDate: iso(1),
       importance: "Medium",
-      suggestedAction: "Compare ad spend, click data, conversion and sell-through."
+      suggestedAction: "对比广告投入、点击、转化和实际动销。"
     }
   ],
   knowledge: [
     {
       id: "KNO-001",
-      title: "Mexico sales recovery needs campaign evidence",
+      title: "墨西哥低动销改善需要先拿到投放证据",
       type: "Lesson",
-      summary: "When Mexico sell-through is weak, ask for channel, budget, creatives, traffic and conversion before changing pricing.",
+      summary: "墨西哥动销偏弱时，先要求客户提供渠道、预算、素材、流量和转化数据，再讨论价格或渠道调整。",
       relatedProjectId: "PRJ-MX-A-005",
       relatedCountryId: "MKT-MX",
       status: "Active"
     },
     {
       id: "KNO-002",
-      title: "Brazil partner prefers concrete campaign calendars",
+      title: "巴西客户更依赖具体活动日历推进",
       type: "Customer",
-      summary: "Brazil Partner moves faster when launch timing, SKU focus, materials and store execution are listed in one plan.",
+      summary: "当上市时间、主推 SKU、物料和门店执行被整理成一张计划表时，Brazil Partner 推进速度更快。",
       relatedProjectId: "PRJ-BR-A-004",
       relatedCountryId: "MKT-BR",
       status: "Active"
     },
     {
       id: "KNO-003",
-      title: "Saudi sample projects need testing owner early",
+      title: "沙特样机项目需要提前确认测试负责人",
       type: "Country",
-      summary: "For Saudi sample requests, collect receiver details and testing owner before approving shipment.",
+      summary: "沙特客户提出样机需求后，应先确认收件信息和测试负责人，再批准寄送。",
       relatedProjectId: "PRJ-SA-B-003",
       relatedCountryId: "MKT-SA",
       status: "Active"
     }
   ]
 };
-

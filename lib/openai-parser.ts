@@ -86,7 +86,7 @@ export async function parseWithOpenAI(rawText: string, activityTime: string, wor
       {
         role: "system",
         content:
-          "You parse overseas BD updates into structured CRM operations. Use only the provided candidate IDs. If uncertain, return null IDs and ask for minimal confirmation. Do not invent customers, products, or projects."
+          "You parse overseas BD updates into structured CRM operations. Use only the provided candidate IDs. If uncertain, return null IDs and ask for minimal confirmation. Do not invent customers, products, or projects. All user-facing text in the result must be Simplified Chinese."
       },
       {
         role: "user",
@@ -132,7 +132,7 @@ function mergeAIResult(local: ParseResult, ai: any): ParseResult {
   return {
     ...local,
     parserMode: "openai",
-    parserNote: ai.parserNote ?? "Parsed with OpenAI semantic parser.",
+    parserNote: ai.parserNote ?? "已使用 OpenAI 语义解析。",
     structuredEvent: {
       ...local.structuredEvent,
       ...ai.structuredEvent
@@ -157,4 +157,3 @@ function mergeAIResult(local: ParseResult, ai: any): ParseResult {
     }
   };
 }
-

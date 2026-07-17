@@ -1,0 +1,311 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Country {
+  id             String    @id
+  name           String
+  chineseName    String
+  aliases        String    @default("[]")
+  region         String
+  timezone       String
+  workingDays    String    @default("[]")
+  weekendDays    String    @default("[]")
+  priorityMarket Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+}
+
+model BusinessEvent {
+  id                    String    @id
+  eventType             String
+  rawText               String
+  source                String
+  sourceUrl             String?
+  occurredAt            DateTime
+  capturedAt            DateTime
+  parsedEntities        String    @default("{}")
+  confidence            Float     @default(0)
+  relatedCustomerId     String?
+  relatedContactId      String?
+  relatedProjectId      String?
+  relatedOrderId        String?
+  relatedMeetingId      String?
+  relatedTaskId         String?
+  workflowInstanceId    String?
+  requiresConfirmation  Boolean   @default(false)
+  confirmationQuestions String    @default("[]")
+  status                String
+  createdBy             String
+  processingLog         String    @default("[]")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+}
+
+model Customer {
+  id             String    @id
+  companyName    String
+  countryId      String?
+  tier           String    @default("Watch")
+  businessType   String    @default("[]")
+  channels       String    @default("[]")
+  responseSpeed  String    @default("Normal")
+  investmentLevel String   @default("Unknown")
+  entityStatus   String    @default("provisional")
+  sourceEventId  String?
+  confidence     Float     @default(0)
+  aliases        String    @default("[]")
+  missingFields  String    @default("[]")
+  confirmedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+}
+
+model Contact {
+  id             String    @id
+  name           String
+  customerId     String?
+  countryId      String?
+  role           String?
+  decisionRole   String?
+  entityStatus   String    @default("provisional")
+  sourceEventId  String?
+  confidence     Float     @default(0)
+  aliases        String    @default("[]")
+  missingFields  String    @default("[]")
+  confirmedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+}
+
+model Project {
+  id             String    @id
+  name           String
+  customerId     String?
+  countryId      String?
+  productId      String?
+  projectType    String    @default("General")
+  currentStage   String    @default("Lead")
+  stageStatus    String    @default("Active")
+  priority       String    @default("P2")
+  healthScore    Int       @default(50)
+  healthLevel    String    @default("Yellow")
+  riskLevel      String    @default("Low")
+  nextAction     String    @default("")
+  nextActionDue  DateTime?
+  lastActivityAt DateTime?
+  expectedValue  Float     @default(0)
+  entityStatus   String    @default("provisional")
+  sourceEventId  String?
+  confidence     Float     @default(0)
+  aliases        String    @default("[]")
+  missingFields  String    @default("[]")
+  confirmedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+}
+
+model Product {
+  id                    String    @id
+  name                  String
+  category              String?
+  aliases               String    @default("[]")
+  certification         String    @default("[]")
+  recommendedPriceRange String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+}
+
+model Task {
+  id                String    @id
+  name              String
+  relatedProjectId  String?
+  relatedCustomerId String?
+  relatedOrderId    String?
+  relatedMeetingId  String?
+  workflowInstanceId String?
+  taskType          String
+  status            String
+  priority          String
+  dueAt             DateTime?
+  suggestedDueAt    DateTime?
+  hardDeadline      DateTime?
+  snoozedUntil      DateTime?
+  recurrence        String?
+  reminderLevel     String    @default("Normal")
+  reminderReason    String?
+  timezone          String?
+  sourceEventId     String?
+  history           String    @default("[]")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+}
+
+model WorkflowInstance {
+  id                String    @id
+  workflowType      String
+  status            String
+  relatedCustomerId String?
+  relatedContactId  String?
+  relatedProjectId  String?
+  relatedOrderId    String?
+  relatedMeetingId  String?
+  sourceEventId     String?
+  context           String    @default("{}")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+}
+
+model Meeting {
+  id                 String    @id
+  customerId         String?
+  contactId          String?
+  projectId          String?
+  status             String
+  intentText          String
+  scheduledAt         DateTime?
+  timezone            String?
+  sourceEventId       String?
+  workflowInstanceId  String?
+  missingFields       String    @default("[]")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+}
+
+model OrderRecord {
+  id                    String    @id
+  customerId            String?
+  projectId             String?
+  productId             String?
+  orderDate             DateTime
+  quantity              Int?
+  unitPrice             Float?
+  currency              String    @default("USD")
+  totalAmount           Float?
+  channel               String    @default("Direct")
+  paymentTerms          String?
+  expectedPaymentDate   DateTime?
+  paymentStatus         String    @default("awaiting_payment")
+  paymentDate           DateTime?
+  fulfillmentStatus     String    @default("reported")
+  shipmentDate          DateTime?
+  trackingNumber        String?
+  customerNotifiedAt    DateTime?
+  deliveryDate          DateTime?
+  sourceEventId         String?
+  workflowInstanceId    String?
+  missingFields         String    @default("[]")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+}
+
+model Checkpoint {
+  id                 String    @id
+  checkpointType     String
+  status             String
+  prompt             String
+  options            String    @default("[]")
+  relatedCustomerId  String?
+  relatedOrderId     String?
+  relatedMeetingId   String?
+  relatedTaskId      String?
+  workflowInstanceId String?
+  sourceEventId      String?
+  dueAt              DateTime?
+  payload            String    @default("{}")
+  response           String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+}
+
+model Inventory {
+  id         String    @id
+  customerId String
+  productId  String
+  quantity   Int
+  updatedAt  DateTime @updatedAt
+  createdAt  DateTime @default(now())
+  deletedAt  DateTime?
+}
+
+model AuditLog {
+  id          String   @id
+  entityType  String
+  entityId    String
+  action      String
+  beforeValue String?
+  afterValue  String?
+  sourceEventId String?
+  createdAt   DateTime @default(now())
+}
+
+model Reminder {
+  id              String    @id
+  relatedTaskId   String?
+  relatedWorkflowId String?
+  reminderType    String
+  status          String
+  triggerAt       DateTime
+  timezone        String?
+  reminderLevel   String
+  reason          String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+}
+
+model RiskEvent {
+  id                String    @id
+  projectId         String
+  type              String
+  level             String
+  reason            String
+  recommendedAction String
+  dueDate           DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+}
+
+model MarketEvent {
+  id              String    @id
+  countryId       String
+  name            String
+  eventType       String
+  eventDate       DateTime
+  prepStartDate   DateTime
+  importance      String
+  suggestedAction String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+}
+
+model KnowledgeItem {
+  id               String    @id
+  title            String
+  type             String
+  summary          String
+  relatedProjectId String?
+  relatedCountryId String?
+  status           String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+}

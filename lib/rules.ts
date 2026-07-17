@@ -223,18 +223,15 @@ export function generateBriefing(workspace: WorkspaceData) {
 
   const mustDo = workspace.tasks
     .filter((task) => task.priority === "P0" && task.status === "Action Required")
-    .map((task) => ({ task, project: projectById.get(task.projectId) }))
-    .filter((item) => item.project);
+    .map((task) => ({ task, project: task.projectId ? projectById.get(task.projectId) : undefined }));
 
   const recommended = workspace.tasks
     .filter((task) => task.priority === "P1" && task.status === "Action Required")
-    .map((task) => ({ task, project: projectById.get(task.projectId) }))
-    .filter((item) => item.project);
+    .map((task) => ({ task, project: task.projectId ? projectById.get(task.projectId) : undefined }));
 
   const waiting = workspace.tasks
     .filter((task) => task.status === "Waiting Customer" || task.status === "Waiting Internal")
-    .map((task) => ({ task, project: projectById.get(task.projectId) }))
-    .filter((item) => item.project);
+    .map((task) => ({ task, project: task.projectId ? projectById.get(task.projectId) : undefined }));
 
   return { mustDo, recommended, waiting, risks: workspace.risks, marketEvents: workspace.marketEvents };
 }

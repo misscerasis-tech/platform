@@ -28,76 +28,57 @@ import { getCustomerMetrics, formatCurrency } from "@/lib/customer-metrics";
 import { daysUntil, formatShortDate } from "@/lib/date-utils";
 import {
   eventImportanceLabel,
-  eventTypeLabel,
-  formatDueLabel,
   marketEventTypeLabel,
-  parserModeLabel,
   riskLevelLabel,
   stageLabel,
   taskStatusLabel
 } from "@/lib/labels";
 import { generateBriefing } from "@/lib/rules";
-import type { ActivityRecord, Country, Customer, OrderRecord, ParseResult, Priority, Product, Project, RiskEvent, Task, WorkspaceData } from "@/lib/types";
-
-const STORAGE_KEY = "overseas-bd-os-local-state-v1";
+import type { Country, Customer, Priority, Product, Project, RiskEvent, Task, WorkspaceData } from "@/lib/types";
 
 const sampleInputs = [
+  "下周约 David 会议，David 是 ABC 客户的老板",
+  "下周二跟进和 David 约会的具体时间",
+  "韩国客户下订单150台",
+  "付过了",
+  "韩国的150台已经发出了",
   "俄罗斯客户确认可以支付50%定金，但需要先确认 Wi-Fi 频段。",
   "沙特客户表示有兴趣，但需要先看样机。",
   "客户已经收到合同，正在内部审核。",
-  "客户这个月只卖了20台，库存还有180台。",
-  "巴西客户计划下个月做快闪店。",
   "墨西哥客户说广告投入后销量没有明显增长。"
 ];
 
-interface PersistedState {
-  activities: ActivityRecord[];
-  tasks: Task[];
-  orders: OrderRecord[];
-  pendingParses: ParseResult[];
+interface WorkflowApiResult {
+  message: string;
+  event: { id: string; eventType: string; rawText: string; source: string; processingLog?: string[] };
+  createdEntities: Array<{ type: string; id: string; name: string; status: string }>;
+  updatedEntities: Array<{ type: string; id: string; name: string }>;
+  tasks: Array<{ id: string; name: string; priority: string; dueAt?: string | null; status: string }>;
+  checkpoints: Array<{ id: string; checkpointType: string; prompt: string; options: string[]; status: string }>;
+  workflows: Array<{ id: string; workflowType: string; status: string }>;
+  meetings: Array<{ id: string; status: string; missingFields?: string[] }>;
+  orders: Array<{ id: string; quantity?: number | null; paymentStatus: string; fulfillmentStatus: string; missingFields?: string[] }>;
+  processingLog: string[];
 }
 
 export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   const [workspaceState, setWorkspaceState] = useState(workspace);
-  const [pendingParses, setPendingParses] = useState<ParseResult[]>([]);
   const [rawText, setRawText] = useState(sampleInputs[0]);
-  const [parseResult, setParseResult] = useState<ParseResult | null>(null);
+  const [workflowResult, setWorkflowResult] = useState<WorkflowApiResult | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState(workspace.customers[0]?.id ?? "");
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [taskDraft, setTaskDraft] = useState({ name: "", reason: "", dueDate: "" });
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const saved = readLocalState();
-    if (saved) {
-      const savedTaskIds = new Set(saved.tasks.map((task) => task.id));
-      const containsSeedTasks = workspace.tasks.some((task) => savedTaskIds.has(task.id));
-      setWorkspaceState({
-        ...workspace,
-        activities: [...workspace.activities, ...saved.activities],
-        tasks: saved.tasks.length ? (containsSeedTasks ? saved.tasks : [...saved.tasks, ...workspace.tasks]) : workspace.tasks,
-        orders: saved.orders.length ? saved.orders : workspace.orders
-      });
-      setPendingParses(saved.pendingParses);
+    setWorkspaceState(workspace);
+    if (!selectedCustomerId && workspace.customers[0]) setSelectedCustomerId(workspace.customers[0].id);
+    if (selectedCustomerId && !workspace.customers.some((customer) => customer.id === selectedCustomerId)) {
+      setSelectedCustomerId(workspace.customers[0]?.id ?? "");
     }
-    setHydrated(true);
   }, [workspace]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-
-    const seedActivityIds = new Set(workspace.activities.map((activity) => activity.id));
-    const localState: PersistedState = {
-      tasks: workspaceState.tasks,
-      orders: workspaceState.orders,
-      activities: workspaceState.activities.filter((activity) => !seedActivityIds.has(activity.id)),
-      pendingParses
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(localState));
-  }, [hydrated, pendingParses, workspace.activities, workspace.tasks, workspaceState.activities, workspaceState.orders, workspaceState.tasks]);
 
   const briefing = useMemo(() => generateBriefing(workspaceState), [workspaceState]);
   const projectById = useMemo(() => new Map(workspaceState.projects.map((project) => [project.id, project])), [workspaceState.projects]);
@@ -105,6 +86,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   const customerById = useMemo(() => new Map(workspaceState.customers.map((customer) => [customer.id, customer])), [workspaceState.customers]);
   const productById = useMemo(() => new Map(workspaceState.products.map((product) => [product.id, product])), [workspaceState.products]);
   const selectedCustomer = workspaceState.customers.find((customer) => customer.id === selectedCustomerId) ?? workspaceState.customers[0];
+  const openCheckpoints = workspaceState.checkpoints.filter((checkpoint) => checkpoint.status === "open");
 
   async function parseInput() {
     if (!rawText.trim()) return;
@@ -114,72 +96,23 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
     setToast(null);
 
     try {
-      const response = await fetch("/api/parse", {
+      const response = await fetch("/api/business-events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText, activityTime: new Date().toISOString() })
+        body: JSON.stringify({ rawText, source: "manual", occurredAt: new Date().toISOString() })
       });
 
       if (!response.ok) throw new Error("解析失败，请稍后再试");
-      setParseResult((await response.json()) as ParseResult);
+      const payload = (await response.json()) as { result: WorkflowApiResult; workspace: WorkspaceData };
+      setWorkflowResult(payload.result);
+      setWorkspaceState(payload.workspace);
+      setRawText("");
+      setToast(payload.result.message);
     } catch (error) {
       setParseError(error instanceof Error ? error.message : "解析失败，请稍后再试");
     } finally {
       setIsParsing(false);
     }
-  }
-
-  function confirmParse(result: ParseResult) {
-    const projectId = result.entityResolution.project.matchedId;
-    const activity = createActivity(result, false);
-
-    if (!projectId) {
-      setWorkspaceState((current) => ({ ...current, activities: [...current.activities, createActivity(result, true)] }));
-      setPendingParses((current) => [result, ...current]);
-      setToast(`已加入待确认队列，请补充：${getNeededInfo(result).join("、")}。`);
-      setParseResult(null);
-      return;
-    }
-
-    const newTasks = result.recommendedActions.map((action, index): Task => {
-      const priority = action.priority;
-      return {
-        id: `LOCAL-TSK-${Date.now()}-${index}`,
-        name: action.taskName,
-        projectId,
-        type: priority === "P0" ? "Check" : "Follow Up",
-        status: action.status,
-        priority,
-        dueDate: action.dueDate,
-        deadlineType: priority === "P0" ? "Hard Deadline" : "Recommended Follow-up",
-        reminderLevel: priority === "P0" ? "Risk Alert" : "Important",
-        reason: action.reason
-      };
-    });
-
-    setWorkspaceState((current) => ({
-      ...current,
-      activities: [...current.activities, activity],
-      tasks: [...newTasks, ...current.tasks]
-    }));
-    setParseResult(null);
-    setRawText("");
-    setToast(`已写入 ${newTasks.length} 个任务，并保存原始记录。`);
-  }
-
-  function queueParse(result: ParseResult) {
-    setWorkspaceState((current) => ({ ...current, activities: [...current.activities, createActivity(result, true)] }));
-    setPendingParses((current) => [result, ...current]);
-    setParseResult(null);
-    setToast(`已保存原始记录，请补充：${getNeededInfo(result).join("、")}。`);
-  }
-
-  function clearLocalState() {
-    localStorage.removeItem(STORAGE_KEY);
-    setWorkspaceState(workspace);
-    setPendingParses([]);
-    setParseResult(null);
-    setToast("本地写入记录已清空。");
   }
 
   function startEditTask(task: Task) {
@@ -191,73 +124,66 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
     });
   }
 
-  function saveTaskEdit(taskId: string) {
-    setWorkspaceState((current) => ({
-      ...current,
-      tasks: current.tasks.map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              name: taskDraft.name.trim() || task.name,
-              reason: taskDraft.reason.trim() || task.reason,
-              dueDate: taskDraft.dueDate ? new Date(taskDraft.dueDate).toISOString() : task.dueDate
-            }
-          : task
-      )
-    }));
+  async function saveTaskEdit(taskId: string) {
+    await mutateTask({ taskId, action: "update", name: taskDraft.name, reason: taskDraft.reason, dueAt: taskDraft.dueDate ? new Date(taskDraft.dueDate).toISOString() : undefined });
     setEditingTaskId(null);
     setToast("任务已更新。");
   }
 
-  function completeTask(taskId: string) {
-    setWorkspaceState((current) => ({
-      ...current,
-      tasks: current.tasks.map((task) => (task.id === taskId ? { ...task, status: "Completed" } : task))
-    }));
+  async function completeTask(taskId: string) {
+    await mutateTask({ taskId, action: "complete" });
     setToast("任务已标记完成。");
   }
 
-  function deleteTask(taskId: string) {
-    setWorkspaceState((current) => ({
-      ...current,
-      tasks: current.tasks.filter((task) => task.id !== taskId)
-    }));
+  async function deleteTask(taskId: string) {
+    await mutateTask({ taskId, action: "delete" });
     setToast("任务已删除。");
   }
 
-  function removePending(indexToRemove: number) {
-    setPendingParses((current) => current.filter((_, index) => index !== indexToRemove));
-    setToast("待确认记录已移除。");
-  }
-
-  function usePending(indexToUse: number) {
-    const pending = pendingParses[indexToUse];
-    if (!pending) return;
-    setRawText(`${pending.rawActivity.rawText}\n补充信息：`);
-    setParseResult(pending);
-    setPendingParses((current) => current.filter((_, index) => index !== indexToUse));
-  }
-
-  function markOrderPaid(orderId: string) {
-    setWorkspaceState((current) => ({
-      ...current,
-      orders: current.orders.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              status: "Paid",
-              paidAt: new Date().toISOString()
-            }
-          : order
-      )
-    }));
+  async function markOrderPaid(orderId: string) {
+    const response = await fetch("/api/orders/mark-paid", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId })
+    });
+    if (!response.ok) {
+      setToast("订单付款更新失败，请稍后再试。");
+      return;
+    }
+    const payload = (await response.json()) as { workspace: WorkspaceData };
+    setWorkspaceState(payload.workspace);
     setToast("订单已标记付款，客户季度/年度订单已自动更新。");
+  }
+
+  async function mutateTask(body: Record<string, unknown>) {
+    const response = await fetch("/api/tasks/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) throw new Error("任务更新失败");
+    const payload = (await response.json()) as { workspace: WorkspaceData };
+    setWorkspaceState(payload.workspace);
+  }
+
+  async function respondCheckpoint(checkpointId: string, action: string, extra: Record<string, unknown> = {}) {
+    const response = await fetch("/api/checkpoints/respond", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checkpointId, action, ...extra })
+    });
+    if (!response.ok) {
+      setToast("确认项更新失败，请稍后再试。");
+      return;
+    }
+    const payload = (await response.json()) as { workspace: WorkspaceData };
+    setWorkspaceState(payload.workspace);
+    setToast("确认项已更新。");
   }
 
   const highRiskCount = workspaceState.risks.filter((risk) => risk.level === "High" || risk.level === "Critical").length;
   const dueTodayCount = workspaceState.tasks.filter((task) => daysUntil(task.dueDate) <= 0 && task.status !== "Completed").length;
   const waitingCount = workspaceState.tasks.filter((task) => task.status === "Waiting Customer" || task.status === "Waiting Internal").length;
-  const localTaskCount = workspaceState.tasks.filter((task) => task.id.startsWith("LOCAL-")).length;
 
   return (
     <main className="shell">
@@ -342,22 +268,18 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
           </div>
 
           <div className="localStats">
-            <span>本地任务 {localTaskCount}</span>
-            <span>原始记录 {workspaceState.activities.length}</span>
-            <span>待确认 {pendingParses.length}</span>
-            {localTaskCount || workspaceState.activities.length || pendingParses.length ? (
-              <button onClick={clearLocalState}>清空本地记录</button>
-            ) : null}
+            <span>数据库任务 {workspaceState.tasks.length}</span>
+            <span>业务事件 {workspaceState.businessEvents.length}</span>
+            <span>待确认 {openCheckpoints.length}</span>
+            <span>候选客户 {workspaceState.customers.filter((customer) => customer.entityStatus && customer.entityStatus !== "confirmed").length}</span>
           </div>
 
           {toast ? <div className="successLine">{toast}</div> : null}
           {parseError ? <div className="errorLine">{parseError}</div> : null}
-          {parseResult ? <ParsePreview result={parseResult} onConfirm={confirmParse} onQueue={queueParse} onClose={() => setParseResult(null)} /> : null}
+          {workflowResult ? <WorkflowPreview result={workflowResult} onClose={() => setWorkflowResult(null)} /> : null}
         </section>
 
-        {pendingParses.length ? (
-          <PendingQueue items={pendingParses} onUse={usePending} onRemove={removePending} />
-        ) : null}
+        {openCheckpoints.length ? <CheckpointCenter workspace={workspaceState} checkpoints={openCheckpoints} onRespond={respondCheckpoint} /> : null}
 
         <section className="grid twoColumns">
           <div className="panel">
@@ -367,7 +289,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
                 <TaskRow
                   key={task.id}
                   task={task}
-                  project={project!}
+                  project={project ?? null}
                   editingTaskId={editingTaskId}
                   taskDraft={taskDraft}
                   onEdit={startEditTask}
@@ -411,7 +333,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
                   <TaskRow
                     key={task.id}
                     task={task}
-                    project={projectById.get(task.projectId)!}
+                    project={task.projectId ? projectById.get(task.projectId) ?? null : null}
                     compact
                     editingTaskId={editingTaskId}
                     taskDraft={taskDraft}
@@ -430,7 +352,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
             <PanelHeader eyebrow="风险中心" title="需要关注" icon={<AlertTriangle size={17} />} />
             <div className="stack">
               {workspaceState.risks.map((risk) => (
-                <RiskRow key={risk.id} risk={risk} project={projectById.get(risk.projectId)!} />
+                <RiskRow key={risk.id} risk={risk} project={projectById.get(risk.projectId) ?? null} />
               ))}
             </div>
           </div>
@@ -442,7 +364,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
                 <TaskRow
                   key={task.id}
                   task={task}
-                  project={project!}
+                  project={project ?? null}
                   compact
                   editingTaskId={editingTaskId}
                   taskDraft={taskDraft}
@@ -454,10 +376,10 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
                   onDelete={deleteTask}
                 />
               ))}
-              {pendingParses.slice(0, 3).map((item, index) => (
-                <PendingMiniRow key={`${item.rawActivity.activityTime}-${index}`} item={item} index={index} onUse={usePending} />
+              {openCheckpoints.slice(0, 3).map((item) => (
+                <CheckpointMiniRow key={item.id} checkpoint={item} />
               ))}
-              {briefing.waiting.length === 0 && pendingParses.length === 0 ? <EmptyLine text="暂无等待事项" /> : null}
+              {briefing.waiting.length === 0 && openCheckpoints.length === 0 ? <EmptyLine text="暂无等待事项" /> : null}
             </div>
           </div>
         </section>
@@ -507,6 +429,8 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
           />
         ) : null}
 
+        <ActivityTimeline workspace={workspaceState} />
+
         <section className="panel dataPanel">
           <PanelHeader eyebrow="项目地图" title="当前运营面" icon={<ArrowUpRight size={17} />} />
           <div className="tableLike">
@@ -530,28 +454,16 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   );
 }
 
-function ParsePreview({
-  result,
-  onConfirm,
-  onQueue,
-  onClose
-}: {
-  result: ParseResult;
-  onConfirm: (result: ParseResult) => void;
-  onQueue: (result: ParseResult) => void;
-  onClose: () => void;
-}) {
+function WorkflowPreview({ result, onClose }: { result: WorkflowApiResult; onClose: () => void }) {
   return (
     <div className="parsePreview">
       <div className="parseHeader">
         <div>
-          <span>{parserModeLabel[result.parserMode]}</span>
-          <strong>{eventTypeLabel[result.structuredEvent.eventType]}</strong>
+          <span>业务事件已写入</span>
+          <strong>{businessEventLabel(result.event.eventType)}</strong>
         </div>
         <div className="parseActionsTop">
-          <StatusBadge tone={result.writePolicy.needsUserConfirmation ? "amber" : "green"}>
-            {result.writePolicy.needsUserConfirmation ? "需要确认" : "可写入"}
-          </StatusBadge>
+          <StatusBadge tone={result.checkpoints.length ? "amber" : "green"}>{result.checkpoints.length ? "需要确认" : "已触发流程"}</StatusBadge>
           <button className="iconButton" onClick={onClose} aria-label="关闭解析结果">
             <X size={16} />
           </button>
@@ -559,49 +471,57 @@ function ParsePreview({
       </div>
 
       <div className="parseGrid">
-        <EntityBox label="客户" match={result.entityResolution.customer} />
-        <EntityBox label="项目" match={result.entityResolution.project} />
-        <EntityBox label="国家" match={result.entityResolution.country} />
-        <EntityBox label="产品" match={result.entityResolution.product} />
+        <ResultBox label="原始输入" value={result.event.rawText} note={result.event.source} />
+        <ResultBox label="候选实体" value={result.createdEntities.length ? result.createdEntities.map((item) => item.name).join(" / ") : "未新建"} note={result.createdEntities.map((item) => entityStatusLabel(item.status)).join("、")} />
+        <ResultBox label="工作流" value={result.workflows.length ? result.workflows.map((item) => workflowLabel(item.workflowType)).join(" / ") : "未触发专项流程"} note={result.workflows.map((item) => item.status).join("、")} />
+        <ResultBox label="待确认" value={`${result.checkpoints.length} 项`} note={result.checkpoints.map((item) => checkpointTypeLabel(item.checkpointType)).join("、") || "无需确认"} />
       </div>
 
       <div className="parseDetails">
         <div>
-          <p className="eyebrow">下一步动作</p>
-          {result.recommendedActions.map((action) => (
-            <article key={`${action.taskName}-${action.dueLabel}`} className="actionCard">
-              <strong>{action.taskName}</strong>
-              <span>{action.reason}</span>
-              <small>
-                {action.priority} · {formatDueLabel(action.dueLabel)} · {taskStatusLabel[action.status]}
-              </small>
-              {action.afterDone ? <small>完成后：{action.afterDone}</small> : null}
+          <p className="eyebrow">将创建或更新的任务</p>
+          {result.tasks.length ? (
+            result.tasks.map((task) => (
+              <article key={task.id} className="actionCard">
+                <strong>{task.name}</strong>
+                <span>
+                  {task.priority} · {task.status}
+                </span>
+                <small>{task.dueAt ? `提醒：${formatShortDate(task.dueAt)}` : "时间待确认"}</small>
+              </article>
+            ))
+          ) : (
+            <EmptyLine text="本次未生成新任务" />
+          )}
+          {result.orders.map((order) => (
+            <article key={order.id} className="actionCard">
+              <strong>订单 {order.quantity ?? "数量待确认"} 台</strong>
+              <span>
+                付款：{order.paymentStatus} · 履约：{order.fulfillmentStatus}
+              </span>
+              {order.missingFields?.length ? <small>缺失：{order.missingFields.join("、")}</small> : null}
+            </article>
+          ))}
+          {result.meetings.map((meeting) => (
+            <article key={meeting.id} className="actionCard">
+              <strong>会议流程：{meeting.status}</strong>
+              {meeting.missingFields?.length ? <span>缺失：{meeting.missingFields.join("、")}</span> : <span>会议信息已更新</span>}
             </article>
           ))}
         </div>
         <div>
-          <p className="eyebrow">缺失信息</p>
+          <p className="eyebrow">AI 解析与规则日志</p>
           <div className="tagWrap">
-            {result.structuredEvent.missingInfo.map((item) => (
+            {result.processingLog.slice(0, 6).map((item) => (
               <span key={item}>{item}</span>
             ))}
           </div>
-          {result.structuredEvent.riskSignals.length ? (
+          {result.checkpoints.length ? (
             <>
-              <p className="eyebrow riskEyebrow">风险信号</p>
-              <div className="tagWrap danger">
-                {result.structuredEvent.riskSignals.map((item) => (
-                  <span key={item}>{item}</span>
-                ))}
-              </div>
-            </>
-          ) : null}
-          {result.writePolicy.confirmationQuestions.length ? (
-            <>
-              <p className="eyebrow riskEyebrow">需要确认</p>
+              <p className="eyebrow riskEyebrow">需要你最少确认</p>
               <div className="tagWrap">
-                {result.writePolicy.confirmationQuestions.map((item) => (
-                  <span key={item}>{item}</span>
+                {result.checkpoints.map((item) => (
+                  <span key={item.id}>{item.prompt}</span>
                 ))}
               </div>
             </>
@@ -609,78 +529,89 @@ function ParsePreview({
         </div>
       </div>
 
-      <div className="parseFooter">
-        <button className="primaryButton compactButton" onClick={() => onConfirm(result)}>
-          确认并写入任务
-        </button>
-        <button className="secondaryButton" onClick={() => onQueue(result)}>
-          加入待确认
-        </button>
-      </div>
     </div>
   );
 }
 
-function PendingQueue({
-  items,
-  onUse,
-  onRemove
+function CheckpointCenter({
+  workspace,
+  checkpoints,
+  onRespond
 }: {
-  items: ParseResult[];
-  onUse: (index: number) => void;
-  onRemove: (index: number) => void;
+  workspace: WorkspaceData;
+  checkpoints: WorkspaceData["checkpoints"];
+  onRespond: (checkpointId: string, action: string, extra?: Record<string, unknown>) => void;
 }) {
+  const customerById = new Map(workspace.customers.map((customer) => [customer.id, customer]));
+  const orderById = new Map(workspace.orders.map((order) => [order.id, order]));
+  const meetingById = new Map(workspace.meetings.map((meeting) => [meeting.id, meeting]));
+
   return (
     <section className="panel pendingPanel">
-      <PanelHeader eyebrow="待确认队列" title="需要补充的信息" icon={<MessageSquareText size={17} />} />
+      <PanelHeader eyebrow="待确认中心" title="需要你最少确认的信息" icon={<MessageSquareText size={17} />} />
       <div className="pendingList">
-        {items.map((item, index) => (
-          <article className="pendingCard" key={`${item.rawActivity.activityTime}-${index}`}>
-            <div>
-              <StatusBadge tone="amber">{eventTypeLabel[item.structuredEvent.eventType]}</StatusBadge>
-              <strong>{item.rawActivity.rawText}</strong>
-              <span>请补充：{getNeededInfo(item).join("、")}</span>
-              <small>候选项目：{item.entityResolution.project.displayName ?? "未匹配到项目"}</small>
-            </div>
-            <div className="rowActions">
-              <button className="textButton" onClick={() => onUse(index)}>
-                补充
-              </button>
-              <button className="iconButton dangerButton" onClick={() => onRemove(index)} aria-label="移除待确认记录" title="移除">
-                <Trash2 size={15} />
-              </button>
-            </div>
-          </article>
-        ))}
+        {checkpoints.map((checkpoint) => {
+          const order = checkpoint.relatedOrderId ? orderById.get(checkpoint.relatedOrderId) : null;
+          const meeting = checkpoint.relatedMeetingId ? meetingById.get(checkpoint.relatedMeetingId) : null;
+          const customer = checkpoint.relatedCustomerId ? customerById.get(checkpoint.relatedCustomerId) : null;
+          return (
+            <article className="pendingCard" key={checkpoint.id}>
+              <div>
+                <StatusBadge tone="amber">{checkpointTypeLabel(checkpoint.checkpointType)}</StatusBadge>
+                <strong>{checkpoint.prompt}</strong>
+                <span>
+                  {customer?.companyName ?? "客户待确认"}
+                  {order ? ` · 订单 ${order.quantity} 台` : ""}
+                  {meeting ? ` · 会议 ${meeting.status}` : ""}
+                </span>
+                {checkpoint.options.length ? <small>选项：{checkpoint.options.join(" / ")}</small> : null}
+              </div>
+              <div className="rowActions checkpointActions">
+                {checkpoint.checkpointType === "date_time" || checkpoint.checkpointType === "workflow_status" ? (
+                  <>
+                    <button className="textButton" onClick={() => onRespond(checkpoint.id, "confirmed_time", { dateTime: defaultTomorrowDateTime() })}>
+                      已确认时间
+                    </button>
+                    <button className="textButton" onClick={() => onRespond(checkpoint.id, "not_confirmed")}>
+                      3天后提醒
+                    </button>
+                  </>
+                ) : null}
+                {checkpoint.checkpointType === "missing_field" ? (
+                  <button className="textButton" onClick={() => onRespond(checkpoint.id, "not_confirmed")}>
+                    暂未补齐，3天后提醒
+                  </button>
+                ) : null}
+                <button className="textButton" onClick={() => onRespond(checkpoint.id, "paused", { note: "人工暂时搁置" })}>
+                  暂停
+                </button>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function PendingMiniRow({ item, index, onUse }: { item: ParseResult; index: number; onUse: (index: number) => void }) {
+function CheckpointMiniRow({ checkpoint }: { checkpoint: WorkspaceData["checkpoints"][number] }) {
   return (
     <article className="pendingRow">
-      <StatusBadge tone="amber">待确认</StatusBadge>
+      <StatusBadge tone="amber">{checkpointTypeLabel(checkpoint.checkpointType)}</StatusBadge>
       <div>
-        <strong>{eventTypeLabel[item.structuredEvent.eventType]}</strong>
-        <span>{item.rawActivity.rawText}</span>
-        <small>缺少：{getNeededInfo(item).join("、")}</small>
+        <strong>{checkpoint.prompt}</strong>
+        <span>来源事件：{checkpoint.sourceEventId ?? "待关联"}</span>
       </div>
-      <button className="textButton" onClick={() => onUse(index)}>
-        补充
-      </button>
     </article>
   );
 }
 
-function EntityBox({ label, match }: { label: string; match: ParseResult["entityResolution"]["customer"] }) {
+function ResultBox({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="entityBox">
       <span>{label}</span>
-      <strong>{match.displayName ?? "待确认"}</strong>
-      <small>
-        {Math.round(match.confidence * 100)}% · {match.resolutionNote}
-      </small>
+      <strong>{value}</strong>
+      {note ? <small>{note}</small> : null}
     </div>
   );
 }
@@ -711,16 +642,16 @@ function TaskRow({
   onDelete
 }: {
   task: Task;
-  project: Project;
+  project: Project | null;
   compact?: boolean;
   editingTaskId: string | null;
   taskDraft: { name: string; reason: string; dueDate: string };
   onEdit: (task: Task) => void;
   onDraftChange: (draft: { name: string; reason: string; dueDate: string }) => void;
-  onSave: (taskId: string) => void;
+  onSave: (taskId: string) => void | Promise<void>;
   onCancel: () => void;
-  onComplete: (taskId: string) => void;
-  onDelete: (taskId: string) => void;
+  onComplete: (taskId: string) => void | Promise<void>;
+  onDelete: (taskId: string) => void | Promise<void>;
 }) {
   const isEditing = editingTaskId === task.id;
 
@@ -765,7 +696,7 @@ function TaskRow({
       <div>
         <strong>{task.name}</strong>
         <span>
-          {project.name} · {taskStatusLabel[task.status]}
+          {project?.name ?? taskContextLabel(task)} · {taskStatusLabel[task.status]}
         </span>
         {!compact ? <small>{task.reason}</small> : null}
       </div>
@@ -800,12 +731,18 @@ function CustomerManagement({
   onSelectCustomer: (customerId: string) => void;
   countryById: Map<string, Country>;
   productById: Map<string, Product>;
-  onMarkOrderPaid: (orderId: string) => void;
+  onMarkOrderPaid: (orderId: string) => void | Promise<void>;
 }) {
   const metrics = getCustomerMetrics(selectedCustomer, workspace);
   const country = countryById.get(selectedCustomer.countryId);
   const projects = workspace.projects.filter((project) => project.customerId === selectedCustomer.id);
   const inventory = workspace.inventory.filter((item) => item.customerId === selectedCustomer.id);
+  const contacts = workspace.contacts.filter((contact) => contact.customerId === selectedCustomer.id);
+  const workflows = workspace.workflows.filter((workflow) => workflow.relatedCustomerId === selectedCustomer.id && !["closed", "cancelled"].includes(workflow.status));
+  const meetings = workspace.meetings.filter((meeting) => meeting.customerId === selectedCustomer.id);
+  const orders = workspace.orders.filter((order) => order.customerId === selectedCustomer.id);
+  const recentEvents = workspace.businessEvents.filter((event) => event.relatedCustomerId === selectedCustomer.id).slice(0, 5);
+  const pendingShipments = orders.filter((order) => order.status === "Paid" && order.fulfillmentStatus !== "shipped");
   const primaryCurrency = metrics.paidOrders[0]?.currency ?? workspace.orders.find((order) => order.customerId === selectedCustomer.id)?.currency ?? "USD";
 
   return (
@@ -860,6 +797,40 @@ function CustomerManagement({
           </div>
 
           <div className="customerSubgrid">
+            <section>
+              <h3>联系人关系</h3>
+              <div className="miniTable">
+                {contacts.length ? (
+                  contacts.map((contact) => (
+                    <div key={contact.id}>
+                      <span>
+                        {contact.name} · {contact.role ?? "角色待确认"}
+                      </span>
+                      <strong>{contact.decisionRole ?? entityStatusLabel(contact.entityStatus)}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无联系人" />
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3>活跃工作流</h3>
+              <div className="miniTable">
+                {workflows.length ? (
+                  workflows.map((workflow) => (
+                    <div key={workflow.id}>
+                      <span>{workflowLabel(workflow.workflowType)}</span>
+                      <strong>{workflow.status}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无活跃工作流" />
+                )}
+              </div>
+            </section>
+
             <section>
               <h3>库存明细</h3>
               <div className="miniTable">
@@ -927,6 +898,71 @@ function CustomerManagement({
                 )}
               </div>
             </section>
+
+            <section>
+              <h3>待发货</h3>
+              <div className="miniTable">
+                {pendingShipments.length ? (
+                  pendingShipments.map((order) => (
+                    <div key={order.id}>
+                      <span>
+                        {productById.get(order.productId)?.name ?? order.productId} · {order.quantity}
+                      </span>
+                      <strong>{order.fulfillmentStatus ?? "待发货"}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无待发货订单" />
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3>会议</h3>
+              <div className="miniTable">
+                {meetings.length ? (
+                  meetings.map((meeting) => (
+                    <div key={meeting.id}>
+                      <span>{meeting.scheduledAt ? formatShortDate(meeting.scheduledAt) : "时间待确认"}</span>
+                      <strong>{meeting.status}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无会议" />
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3>订单详情</h3>
+              <div className="miniTable">
+                {orders.slice(0, 6).map((order) => (
+                  <div key={order.id}>
+                    <span>
+                      {productById.get(order.productId)?.name ?? order.productId} · {order.quantity} 台 · {order.paymentStatus ?? order.status}
+                    </span>
+                    <strong>{formatCurrency(order.amount, order.currency)}</strong>
+                  </div>
+                ))}
+                {orders.length === 0 ? <EmptyLine text="暂无订单" /> : null}
+              </div>
+            </section>
+
+            <section>
+              <h3>最近业务事件</h3>
+              <div className="miniTable">
+                {recentEvents.length ? (
+                  recentEvents.map((event) => (
+                    <div key={event.id}>
+                      <span>{businessEventLabel(event.eventType)}</span>
+                      <strong>{formatShortDate(event.occurredAt)}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无业务事件" />
+                )}
+              </div>
+            </section>
           </div>
         </div>
       </div>
@@ -943,12 +979,56 @@ function InfoBox({ title, value }: { title: string; value: string }) {
   );
 }
 
-function RiskRow({ risk, project }: { risk: RiskEvent; project: Project }) {
+function ActivityTimeline({ workspace }: { workspace: WorkspaceData }) {
+  const eventById = new Map(workspace.businessEvents.map((event) => [event.id, event]));
+  const taskEvents = workspace.tasks
+    .filter((task) => task.sourceEventId)
+    .slice(0, 8)
+    .map((task) => ({ id: `${task.id}-task`, title: `自动任务：${task.name}`, body: task.reason, time: task.dueDate, source: task.sourceEventId ?? null }));
+  const eventItems = workspace.businessEvents.slice(0, 10).map((event) => ({
+    id: event.id,
+    title: businessEventLabel(event.eventType),
+    body: event.rawText,
+    time: event.capturedAt,
+    source: event.id
+  }));
+
+  const items = [...eventItems, ...taskEvents]
+    .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+    .slice(0, 12);
+
+  return (
+    <section className="panel">
+      <PanelHeader eyebrow="Activity Timeline" title="原始输入与自动动作" icon={<Database size={17} />} />
+      <div className="timelineList">
+        {items.length ? (
+          items.map((item) => {
+            const sourceEvent = item.source ? eventById.get(item.source) : null;
+            return (
+              <article className="timelineItem" key={item.id}>
+                <time>{formatShortDate(item.time)}</time>
+                <div>
+                  <strong>{item.title}</strong>
+                  <span>{item.body}</span>
+                  {sourceEvent?.processingLog.length ? <small>{sourceEvent.processingLog[0]}</small> : null}
+                </div>
+              </article>
+            );
+          })
+        ) : (
+          <EmptyLine text="暂无业务事件，输入一条客户反馈后会自动出现时间线。" />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RiskRow({ risk, project }: { risk: RiskEvent; project: Project | null }) {
   return (
     <article className="riskRow">
       <StatusBadge tone={risk.level === "High" || risk.level === "Critical" ? "red" : "amber"}>{riskLevelLabel[risk.level]}</StatusBadge>
       <div>
-        <strong>{project.name}</strong>
+        <strong>{project?.name ?? "项目待确认"}</strong>
         <span>{risk.reason}</span>
         <small>{risk.recommendedAction}</small>
       </div>
@@ -988,48 +1068,73 @@ function stageTone(level: Project["healthLevel"]): "green" | "amber" | "red" {
   return "red";
 }
 
-function createActivity(result: ParseResult, needsConfirmation: boolean): ActivityRecord {
-  return {
-    id: `LOCAL-ACT-${Date.now()}`,
-    rawText: result.rawActivity.rawText,
-    sourceChannel: "Manual",
-    activityTime: result.rawActivity.activityTime,
-    customerId: result.entityResolution.customer.matchedId,
-    projectId: result.entityResolution.project.matchedId,
-    productId: result.entityResolution.product.matchedId,
-    eventType: result.structuredEvent.eventType,
-    needsConfirmation
+function businessEventLabel(eventType: string) {
+  const labels: Record<string, string> = {
+    CONTACT_MENTIONED: "提到联系人",
+    CUSTOMER_CREATED: "创建客户",
+    RELATIONSHIP_IDENTIFIED: "识别关系",
+    MEETING_INTENT_CREATED: "会议意向",
+    MEETING_TIME_CONFIRMED: "会议时间确认",
+    MEETING_COMPLETED: "会议完成",
+    ORDER_CREATED: "订单创建",
+    ORDER_PAYMENT_CONFIRMED: "订单付款确认",
+    ORDER_SHIPPED: "订单已发货",
+    CUSTOMER_NOTIFIED: "客户已通知",
+    SAMPLE_SENT: "样机已发出",
+    SAMPLE_RECEIVED: "样机已签收",
+    CONTRACT_SENT: "合同已发出",
+    CONTRACT_SIGNED: "合同已签署",
+    PAYMENT_PROMISED: "承诺付款",
+    PAYMENT_RECEIVED: "已收款",
+    FOLLOW_UP_REQUESTED: "跟进请求",
+    TASK_COMPLETED: "任务完成",
+    REMINDER_RESCHEDULED: "提醒调整"
   };
+  return labels[eventType] ?? eventType;
 }
 
-function readLocalState(): PersistedState | null {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PersistedState;
-    return {
-      activities: Array.isArray(parsed.activities) ? parsed.activities : [],
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-      pendingParses: Array.isArray(parsed.pendingParses) ? parsed.pendingParses : []
-    };
-  } catch {
-    return null;
-  }
+function workflowLabel(workflowType: string) {
+  if (workflowType === "meeting") return "会议工作流";
+  if (workflowType === "order") return "订单工作流";
+  return "通用工作流";
 }
 
-function getNeededInfo(result: ParseResult) {
-  const items = [
-    ...result.writePolicy.confirmationQuestions,
-    ...(result.entityResolution.project.confidence < 0.6 ? ["项目名称或客户+产品"] : []),
-    ...(result.entityResolution.customer.confidence < 0.6 ? ["客户名称"] : []),
-    ...(result.entityResolution.product.confidence < 0.6 ? ["产品型号"] : []),
-    ...result.structuredEvent.missingInfo
-  ];
+function checkpointTypeLabel(checkpointType: string) {
+  const labels: Record<string, string> = {
+    boolean: "是/否确认",
+    single_select: "单选确认",
+    entity_select: "实体消歧",
+    date_time: "时间确认",
+    reschedule: "改期提醒",
+    missing_field: "缺失字段",
+    workflow_status: "流程状态"
+  };
+  return labels[checkpointType] ?? checkpointType;
+}
 
-  return [...new Set(items)].slice(0, 6);
+function entityStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    confirmed: "已确认",
+    provisional: "候选",
+    needs_review: "需复核",
+    merged: "已合并",
+    archived: "已归档"
+  };
+  return labels[status] ?? status;
+}
+
+function taskContextLabel(task: Task) {
+  if (task.orderId) return "订单任务";
+  if (task.meetingId) return "会议任务";
+  if (task.customerId) return "客户任务";
+  return "业务任务";
+}
+
+function defaultTomorrowDateTime() {
+  const next = new Date();
+  next.setDate(next.getDate() + 1);
+  next.setHours(10, 0, 0, 0);
+  return next.toISOString();
 }
 
 function toDateTimeLocal(isoDate: string) {

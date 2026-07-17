@@ -165,6 +165,7 @@ export const seedWorkspace: WorkspaceData = {
       investmentLevel: "Unknown"
     }
   ],
+  contacts: [],
   inventory: [
     { id: "INV-RU-A", customerId: "CUS-RU-01", productId: "PRD-A", quantity: 86, updatedAt: iso(-2, 10) },
     { id: "INV-IL-A", customerId: "CUS-IL-01", productId: "PRD-A", quantity: 42, updatedAt: iso(-4, 16) },
@@ -382,6 +383,10 @@ export const seedWorkspace: WorkspaceData = {
     }
   ],
   activities: [],
+  businessEvents: [],
+  workflows: [],
+  meetings: [],
+  checkpoints: [],
   tasks: [
     {
       id: "TSK-001",

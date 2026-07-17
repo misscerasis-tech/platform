@@ -441,6 +441,11 @@ textarea:focus {
   justify-content: flex-end;
 }
 
+.checkpointActions {
+  flex-wrap: wrap;
+  max-width: 280px;
+}
+
 .priorityBadge,
 .statusBadge {
   display: inline-flex;
@@ -941,6 +946,40 @@ textarea:focus {
   gap: 8px;
 }
 
+.timelineList {
+  display: grid;
+  gap: 10px;
+}
+
+.timelineItem {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+  padding: 11px;
+}
+
+.timelineItem time,
+.timelineItem span,
+.timelineItem small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.timelineItem strong,
+.timelineItem span,
+.timelineItem small {
+  display: block;
+}
+
+.timelineItem span,
+.timelineItem small {
+  margin-top: 3px;
+}
+
 .tableRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
@@ -1022,7 +1061,8 @@ textarea:focus {
   .parseDetails,
   .metricGrid,
   .pipelineLine,
-  .tableRow {
+  .tableRow,
+  .timelineItem {
     grid-template-columns: 1fr;
   }
 

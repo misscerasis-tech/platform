@@ -1,7 +1,9 @@
 import { Dashboard } from "@/components/dashboard";
-import { seedWorkspace } from "@/lib/seed";
+import { getDashboardWorkspace } from "@/lib/db/workspace";
 
-export default function Home() {
-  return <Dashboard workspace={seedWorkspace} />;
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const workspace = await getDashboardWorkspace();
+  return <Dashboard workspace={workspace} />;
 }
-

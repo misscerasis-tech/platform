@@ -96,6 +96,20 @@ export interface Customer {
   channelCapability: string[];
   responseSpeed: "Fast" | "Normal" | "Slow" | "Unstable";
   investmentLevel: "High" | "Medium" | "Low" | "Unknown";
+  entityStatus?: "confirmed" | "provisional" | "needs_review" | "merged" | "archived";
+  aliases?: string[];
+  missingFields?: string[];
+  confidence?: number;
+}
+
+export interface ContactRecord {
+  id: string;
+  name: string;
+  customerId: string | null;
+  role: string | null;
+  decisionRole: string | null;
+  entityStatus: "confirmed" | "provisional" | "needs_review" | "merged" | "archived";
+  missingFields: string[];
 }
 
 export interface CustomerInventory {
@@ -117,6 +131,14 @@ export interface OrderRecord {
   amount: number;
   currency: "USD" | "EUR" | "CNY";
   channel: string;
+  paymentStatus?: string;
+  fulfillmentStatus?: string;
+  sourceEventId?: string | null;
+  missingFields?: string[];
+  shipmentDate?: string | null;
+  trackingNumber?: string | null;
+  customerNotifiedAt?: string | null;
+  workflowInstanceId?: string | null;
 }
 
 export interface Project {
@@ -141,7 +163,13 @@ export interface Project {
 export interface Task {
   id: string;
   name: string;
-  projectId: string;
+  projectId: string | null;
+  customerId?: string | null;
+  orderId?: string | null;
+  meetingId?: string | null;
+  workflowInstanceId?: string | null;
+  sourceEventId?: string | null;
+  taskType?: string;
   type: "Follow Up" | "Prepare" | "Ask" | "Send" | "Check" | "Internal" | "Customer Form" | "Review";
   status: TaskStatus;
   priority: Priority;
@@ -149,6 +177,68 @@ export interface Task {
   deadlineType: "Hard Deadline" | "Recommended Follow-up";
   reminderLevel: "Normal" | "Important" | "Risk Alert";
   reason: string;
+}
+
+export interface BusinessEventRecord {
+  id: string;
+  eventType: string;
+  rawText: string;
+  source: string;
+  sourceUrl: string | null;
+  occurredAt: string;
+  capturedAt: string;
+  parsedEntities: Record<string, unknown>;
+  confidence: number;
+  relatedCustomerId: string | null;
+  relatedContactId: string | null;
+  relatedOrderId: string | null;
+  relatedMeetingId: string | null;
+  relatedTaskId: string | null;
+  workflowInstanceId: string | null;
+  requiresConfirmation: boolean;
+  confirmationQuestions: string[];
+  status: string;
+  processingLog: string[];
+}
+
+export interface WorkflowRecord {
+  id: string;
+  workflowType: string;
+  status: string;
+  relatedCustomerId: string | null;
+  relatedContactId: string | null;
+  relatedOrderId: string | null;
+  relatedMeetingId: string | null;
+  sourceEventId: string | null;
+  context: Record<string, unknown>;
+}
+
+export interface MeetingRecord {
+  id: string;
+  customerId: string | null;
+  contactId: string | null;
+  status: string;
+  intentText: string;
+  scheduledAt: string | null;
+  sourceEventId: string | null;
+  workflowInstanceId: string | null;
+  missingFields: string[];
+}
+
+export interface CheckpointRecord {
+  id: string;
+  checkpointType: string;
+  status: string;
+  prompt: string;
+  options: string[];
+  relatedCustomerId: string | null;
+  relatedOrderId: string | null;
+  relatedMeetingId: string | null;
+  relatedTaskId: string | null;
+  workflowInstanceId: string | null;
+  sourceEventId: string | null;
+  dueAt: string | null;
+  payload: Record<string, unknown>;
 }
 
 export interface ActivityRecord {
@@ -207,10 +297,15 @@ export interface WorkspaceData {
   countries: Country[];
   products: Product[];
   customers: Customer[];
+  contacts: ContactRecord[];
   inventory: CustomerInventory[];
   orders: OrderRecord[];
   projects: Project[];
   activities: ActivityRecord[];
+  businessEvents: BusinessEventRecord[];
+  workflows: WorkflowRecord[];
+  meetings: MeetingRecord[];
+  checkpoints: CheckpointRecord[];
   tasks: Task[];
   risks: RiskEvent[];
   marketEvents: MarketEvent[];

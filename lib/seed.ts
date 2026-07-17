@@ -165,6 +165,112 @@ export const seedWorkspace: WorkspaceData = {
       investmentLevel: "Unknown"
     }
   ],
+  inventory: [
+    { id: "INV-RU-A", customerId: "CUS-RU-01", productId: "PRD-A", quantity: 86, updatedAt: iso(-2, 10) },
+    { id: "INV-IL-A", customerId: "CUS-IL-01", productId: "PRD-A", quantity: 42, updatedAt: iso(-4, 16) },
+    { id: "INV-SA-B", customerId: "CUS-SA-01", productId: "PRD-B", quantity: 0, updatedAt: iso(-1, 12) },
+    { id: "INV-BR-A", customerId: "CUS-BR-01", productId: "PRD-A", quantity: 120, updatedAt: iso(-3, 11) },
+    { id: "INV-MX-A", customerId: "CUS-MX-01", productId: "PRD-A", quantity: 180, updatedAt: iso(-5, 15) },
+    { id: "INV-AE-C", customerId: "CUS-AE-01", productId: "PRD-C", quantity: 36, updatedAt: iso(-12, 9) }
+  ],
+  orders: [
+    {
+      id: "ORD-RU-2026-001",
+      customerId: "CUS-RU-01",
+      productId: "PRD-A",
+      orderDate: "2026-04-16T10:00:00+08:00",
+      paidAt: "2026-04-18T10:00:00+08:00",
+      status: "Paid",
+      quantity: 400,
+      amount: 52000,
+      currency: "USD",
+      channel: "Offline Retail"
+    },
+    {
+      id: "ORD-RU-2026-002",
+      customerId: "CUS-RU-01",
+      productId: "PRD-A",
+      orderDate: "2026-07-10T10:00:00+08:00",
+      paidAt: null,
+      status: "Confirmed",
+      quantity: 600,
+      amount: 78000,
+      currency: "USD",
+      channel: "E-commerce"
+    },
+    {
+      id: "ORD-BR-2026-001",
+      customerId: "CUS-BR-01",
+      productId: "PRD-A",
+      orderDate: "2026-02-12T10:00:00+08:00",
+      paidAt: "2026-02-18T10:00:00+08:00",
+      status: "Shipped",
+      quantity: 520,
+      amount: 68640,
+      currency: "USD",
+      channel: "Offline Retail"
+    },
+    {
+      id: "ORD-BR-2026-002",
+      customerId: "CUS-BR-01",
+      productId: "PRD-A",
+      orderDate: "2026-06-20T10:00:00+08:00",
+      paidAt: "2026-06-23T10:00:00+08:00",
+      status: "Paid",
+      quantity: 300,
+      amount: 39600,
+      currency: "USD",
+      channel: "Pop-up"
+    },
+    {
+      id: "ORD-MX-2026-001",
+      customerId: "CUS-MX-01",
+      productId: "PRD-A",
+      orderDate: "2026-01-15T10:00:00+08:00",
+      paidAt: "2026-01-20T10:00:00+08:00",
+      status: "Shipped",
+      quantity: 240,
+      amount: 30960,
+      currency: "USD",
+      channel: "E-commerce"
+    },
+    {
+      id: "ORD-MX-2026-002",
+      customerId: "CUS-MX-01",
+      productId: "PRD-A",
+      orderDate: "2026-07-12T10:00:00+08:00",
+      paidAt: null,
+      status: "Confirmed",
+      quantity: 180,
+      amount: 23220,
+      currency: "USD",
+      channel: "Offline Retail"
+    },
+    {
+      id: "ORD-SA-2026-001",
+      customerId: "CUS-SA-01",
+      productId: "PRD-B",
+      orderDate: "2026-05-02T10:00:00+08:00",
+      paidAt: "2026-05-05T10:00:00+08:00",
+      status: "Paid",
+      quantity: 300,
+      amount: 28500,
+      currency: "USD",
+      channel: "Operator"
+    },
+    {
+      id: "ORD-IL-2026-001",
+      customerId: "CUS-IL-01",
+      productId: "PRD-A",
+      orderDate: "2026-03-12T10:00:00+08:00",
+      paidAt: "2026-03-15T10:00:00+08:00",
+      status: "Shipped",
+      quantity: 160,
+      amount: 21120,
+      currency: "USD",
+      channel: "Education"
+    }
+  ],
   projects: [
     {
       id: "PRJ-RU-A-001",

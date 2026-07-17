@@ -33,7 +33,8 @@ body {
 }
 
 button,
-textarea {
+textarea,
+input {
   font: inherit;
 }
 
@@ -341,7 +342,7 @@ textarea:focus {
 .taskRow,
 .riskRow {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 10px;
   align-items: start;
   padding: 11px;
@@ -353,10 +354,38 @@ textarea:focus {
 
 .pendingRow {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: start;
   padding: 11px;
+}
+
+.completedTask {
+  opacity: 0.68;
+}
+
+.completedTask strong {
+  text-decoration: line-through;
+}
+
+.editingTask {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.taskEditForm {
+  display: grid;
+  gap: 8px;
+}
+
+.taskEditForm input,
+.taskEditForm textarea {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: white;
+  color: var(--text);
+  padding: 8px 10px;
+  outline: none;
 }
 
 .taskRow strong,
@@ -403,6 +432,13 @@ textarea:focus {
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
 }
 
 .priorityBadge,
@@ -567,6 +603,29 @@ textarea:focus {
   border-color: var(--line-strong);
 }
 
+.dangerButton:hover {
+  color: var(--red);
+  border-color: #fecaca;
+  background: var(--red-soft);
+}
+
+.textButton {
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfd;
+  color: var(--text);
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.textButton:hover {
+  border-color: var(--line-strong);
+  background: #f3f6f8;
+}
+
 .parseGrid,
 .parseDetails {
   display: grid;
@@ -624,6 +683,46 @@ textarea:focus {
   border-top: 1px solid var(--line);
 }
 
+.pendingPanel {
+  border-color: #fde68a;
+  background: #fffdf7;
+}
+
+.pendingList {
+  display: grid;
+  gap: 10px;
+}
+
+.pendingCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  border: 1px solid #fde68a;
+  background: #fffaf0;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.pendingCard strong,
+.pendingCard span,
+.pendingCard small {
+  display: block;
+}
+
+.pendingCard strong {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.pendingCard span,
+.pendingCard small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
 .compactButton,
 .secondaryButton {
   min-height: 38px;
@@ -676,6 +775,167 @@ textarea:focus {
   margin-bottom: 12px;
 }
 
+.customerPanel {
+  scroll-margin-top: 16px;
+}
+
+.customerLayout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.customerList {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.customerButton {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+  padding: 12px;
+}
+
+.customerButton.active,
+.customerButton:hover {
+  border-color: #aebbc6;
+  background: #eef2f6;
+}
+
+.customerButton strong,
+.customerButton span {
+  display: block;
+}
+
+.customerButton strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.customerButton span {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.customerDetail {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.customerHero {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+  padding: 14px;
+}
+
+.customerHero h2 {
+  font-size: 20px;
+}
+
+.customerHero span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+.customerMetrics,
+.customerInfoGrid,
+.customerSubgrid {
+  display: grid;
+  gap: 10px;
+}
+
+.customerMetrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.moneyMetric strong {
+  font-size: 20px;
+}
+
+.customerInfoGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.infoBox {
+  min-height: 74px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+  padding: 12px;
+}
+
+.infoBox span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.infoBox strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.customerSubgrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.customerSubgrid section {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+  padding: 12px;
+}
+
+.customerSubgrid h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.miniTable {
+  display: grid;
+  gap: 7px;
+}
+
+.miniTable > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+}
+
+.miniTable > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.miniTable span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.miniTable strong {
+  font-size: 12px;
+  text-align: right;
+}
+
 .tableLike {
   display: grid;
   gap: 8px;
@@ -721,7 +981,7 @@ textarea:focus {
   }
 
   .navList {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .twoColumns,
@@ -731,6 +991,13 @@ textarea:focus {
 
   .parseGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .customerLayout,
+  .customerMetrics,
+  .customerInfoGrid,
+  .customerSubgrid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -767,7 +1034,15 @@ textarea:focus {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .taskRow time {
+  .taskRow time,
+  .rowActions {
     grid-column: 2;
+  }
+
+  .pendingCard,
+  .pendingRow,
+  .customerHero {
+    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 }

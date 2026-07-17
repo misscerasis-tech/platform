@@ -16,10 +16,15 @@ import {
   Search,
   ShieldAlert,
   Sparkles,
+  Pencil,
+  Save,
   TimerReset,
+  Trash2,
+  Users,
   X
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { getCustomerMetrics, formatCurrency } from "@/lib/customer-metrics";
 import { daysUntil, formatShortDate } from "@/lib/date-utils";
 import {
   eventImportanceLabel,
@@ -32,7 +37,7 @@ import {
   taskStatusLabel
 } from "@/lib/labels";
 import { generateBriefing } from "@/lib/rules";
-import type { ActivityRecord, ParseResult, Priority, Project, RiskEvent, Task, WorkspaceData } from "@/lib/types";
+import type { ActivityRecord, Country, Customer, OrderRecord, ParseResult, Priority, Product, Project, RiskEvent, Task, WorkspaceData } from "@/lib/types";
 
 const STORAGE_KEY = "overseas-bd-os-local-state-v1";
 
@@ -48,6 +53,7 @@ const sampleInputs = [
 interface PersistedState {
   activities: ActivityRecord[];
   tasks: Task[];
+  orders: OrderRecord[];
   pendingParses: ParseResult[];
 }
 
@@ -56,6 +62,9 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   const [pendingParses, setPendingParses] = useState<ParseResult[]>([]);
   const [rawText, setRawText] = useState(sampleInputs[0]);
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState(workspace.customers[0]?.id ?? "");
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [taskDraft, setTaskDraft] = useState({ name: "", reason: "", dueDate: "" });
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -64,10 +73,13 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   useEffect(() => {
     const saved = readLocalState();
     if (saved) {
+      const savedTaskIds = new Set(saved.tasks.map((task) => task.id));
+      const containsSeedTasks = workspace.tasks.some((task) => savedTaskIds.has(task.id));
       setWorkspaceState({
         ...workspace,
         activities: [...workspace.activities, ...saved.activities],
-        tasks: [...workspace.tasks, ...saved.tasks]
+        tasks: saved.tasks.length ? (containsSeedTasks ? saved.tasks : [...saved.tasks, ...workspace.tasks]) : workspace.tasks,
+        orders: saved.orders.length ? saved.orders : workspace.orders
       });
       setPendingParses(saved.pendingParses);
     }
@@ -77,20 +89,22 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   useEffect(() => {
     if (!hydrated) return;
 
-    const seedTaskIds = new Set(workspace.tasks.map((task) => task.id));
     const seedActivityIds = new Set(workspace.activities.map((activity) => activity.id));
     const localState: PersistedState = {
-      tasks: workspaceState.tasks.filter((task) => !seedTaskIds.has(task.id)),
+      tasks: workspaceState.tasks,
+      orders: workspaceState.orders,
       activities: workspaceState.activities.filter((activity) => !seedActivityIds.has(activity.id)),
       pendingParses
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(localState));
-  }, [hydrated, pendingParses, workspace.activities, workspace.tasks, workspaceState.activities, workspaceState.tasks]);
+  }, [hydrated, pendingParses, workspace.activities, workspace.tasks, workspaceState.activities, workspaceState.orders, workspaceState.tasks]);
 
   const briefing = useMemo(() => generateBriefing(workspaceState), [workspaceState]);
   const projectById = useMemo(() => new Map(workspaceState.projects.map((project) => [project.id, project])), [workspaceState.projects]);
   const countryById = useMemo(() => new Map(workspaceState.countries.map((country) => [country.id, country])), [workspaceState.countries]);
   const customerById = useMemo(() => new Map(workspaceState.customers.map((customer) => [customer.id, customer])), [workspaceState.customers]);
+  const productById = useMemo(() => new Map(workspaceState.products.map((product) => [product.id, product])), [workspaceState.products]);
+  const selectedCustomer = workspaceState.customers.find((customer) => customer.id === selectedCustomerId) ?? workspaceState.customers[0];
 
   async function parseInput() {
     if (!rawText.trim()) return;
@@ -122,7 +136,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
     if (!projectId) {
       setWorkspaceState((current) => ({ ...current, activities: [...current.activities, createActivity(result, true)] }));
       setPendingParses((current) => [result, ...current]);
-      setToast("项目不明确，已加入待确认队列。");
+      setToast(`已加入待确认队列，请补充：${getNeededInfo(result).join("、")}。`);
       setParseResult(null);
       return;
     }
@@ -157,7 +171,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
     setWorkspaceState((current) => ({ ...current, activities: [...current.activities, createActivity(result, true)] }));
     setPendingParses((current) => [result, ...current]);
     setParseResult(null);
-    setToast("已保存原始记录，并加入待确认队列。");
+    setToast(`已保存原始记录，请补充：${getNeededInfo(result).join("、")}。`);
   }
 
   function clearLocalState() {
@@ -166,6 +180,78 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
     setPendingParses([]);
     setParseResult(null);
     setToast("本地写入记录已清空。");
+  }
+
+  function startEditTask(task: Task) {
+    setEditingTaskId(task.id);
+    setTaskDraft({
+      name: task.name,
+      reason: task.reason,
+      dueDate: toDateTimeLocal(task.dueDate)
+    });
+  }
+
+  function saveTaskEdit(taskId: string) {
+    setWorkspaceState((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) =>
+        task.id === taskId
+          ? {
+              ...task,
+              name: taskDraft.name.trim() || task.name,
+              reason: taskDraft.reason.trim() || task.reason,
+              dueDate: taskDraft.dueDate ? new Date(taskDraft.dueDate).toISOString() : task.dueDate
+            }
+          : task
+      )
+    }));
+    setEditingTaskId(null);
+    setToast("任务已更新。");
+  }
+
+  function completeTask(taskId: string) {
+    setWorkspaceState((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) => (task.id === taskId ? { ...task, status: "Completed" } : task))
+    }));
+    setToast("任务已标记完成。");
+  }
+
+  function deleteTask(taskId: string) {
+    setWorkspaceState((current) => ({
+      ...current,
+      tasks: current.tasks.filter((task) => task.id !== taskId)
+    }));
+    setToast("任务已删除。");
+  }
+
+  function removePending(indexToRemove: number) {
+    setPendingParses((current) => current.filter((_, index) => index !== indexToRemove));
+    setToast("待确认记录已移除。");
+  }
+
+  function usePending(indexToUse: number) {
+    const pending = pendingParses[indexToUse];
+    if (!pending) return;
+    setRawText(`${pending.rawActivity.rawText}\n补充信息：`);
+    setParseResult(pending);
+    setPendingParses((current) => current.filter((_, index) => index !== indexToUse));
+  }
+
+  function markOrderPaid(orderId: string) {
+    setWorkspaceState((current) => ({
+      ...current,
+      orders: current.orders.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: "Paid",
+              paidAt: new Date().toISOString()
+            }
+          : order
+      )
+    }));
+    setToast("订单已标记付款，客户季度/年度订单已自动更新。");
   }
 
   const highRiskCount = workspaceState.risks.filter((risk) => risk.level === "High" || risk.level === "Critical").length;
@@ -192,6 +278,10 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
           <a href="#projects">
             <ListChecks size={16} />
             项目
+          </a>
+          <a href="#customers">
+            <Users size={16} />
+            客户管理
           </a>
           <a href="#risks">
             <ShieldAlert size={16} />
@@ -265,12 +355,28 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
           {parseResult ? <ParsePreview result={parseResult} onConfirm={confirmParse} onQueue={queueParse} onClose={() => setParseResult(null)} /> : null}
         </section>
 
+        {pendingParses.length ? (
+          <PendingQueue items={pendingParses} onUse={usePending} onRemove={removePending} />
+        ) : null}
+
         <section className="grid twoColumns">
           <div className="panel">
             <PanelHeader eyebrow="今日 AI 简报" title="必须处理" icon={<Bell size={17} />} />
             <div className="stack">
               {briefing.mustDo.map(({ task, project }) => (
-                <TaskRow key={task.id} task={task} project={project!} />
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  project={project!}
+                  editingTaskId={editingTaskId}
+                  taskDraft={taskDraft}
+                  onEdit={startEditTask}
+                  onDraftChange={setTaskDraft}
+                  onSave={saveTaskEdit}
+                  onCancel={() => setEditingTaskId(null)}
+                  onComplete={completeTask}
+                  onDelete={deleteTask}
+                />
               ))}
             </div>
           </div>
@@ -302,7 +408,20 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
                 .filter((task) => task.status === "Action Required")
                 .slice(0, 6)
                 .map((task) => (
-                  <TaskRow key={task.id} task={task} project={projectById.get(task.projectId)!} compact />
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    project={projectById.get(task.projectId)!}
+                    compact
+                    editingTaskId={editingTaskId}
+                    taskDraft={taskDraft}
+                    onEdit={startEditTask}
+                    onDraftChange={setTaskDraft}
+                    onSave={saveTaskEdit}
+                    onCancel={() => setEditingTaskId(null)}
+                    onComplete={completeTask}
+                    onDelete={deleteTask}
+                  />
                 ))}
             </div>
           </div>
@@ -320,16 +439,23 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
             <PanelHeader eyebrow="等待事项" title="未闭环事项" icon={<MessageSquareText size={17} />} />
             <div className="stack">
               {briefing.waiting.map(({ task, project }) => (
-                <TaskRow key={task.id} task={task} project={project!} compact />
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  project={project!}
+                  compact
+                  editingTaskId={editingTaskId}
+                  taskDraft={taskDraft}
+                  onEdit={startEditTask}
+                  onDraftChange={setTaskDraft}
+                  onSave={saveTaskEdit}
+                  onCancel={() => setEditingTaskId(null)}
+                  onComplete={completeTask}
+                  onDelete={deleteTask}
+                />
               ))}
               {pendingParses.slice(0, 3).map((item, index) => (
-                <article className="pendingRow" key={`${item.rawActivity.activityTime}-${index}`}>
-                  <StatusBadge tone="amber">待确认</StatusBadge>
-                  <div>
-                    <strong>{eventTypeLabel[item.structuredEvent.eventType]}</strong>
-                    <span>{item.rawActivity.rawText}</span>
-                  </div>
-                </article>
+                <PendingMiniRow key={`${item.rawActivity.activityTime}-${index}`} item={item} index={index} onUse={usePending} />
               ))}
               {briefing.waiting.length === 0 && pendingParses.length === 0 ? <EmptyLine text="暂无等待事项" /> : null}
             </div>
@@ -369,6 +495,17 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
             </div>
           </div>
         </section>
+
+        {selectedCustomer ? (
+          <CustomerManagement
+            workspace={workspaceState}
+            selectedCustomer={selectedCustomer}
+            onSelectCustomer={setSelectedCustomerId}
+            countryById={countryById}
+            productById={productById}
+            onMarkOrderPaid={markOrderPaid}
+          />
+        ) : null}
 
         <section className="panel dataPanel">
           <PanelHeader eyebrow="项目地图" title="当前运营面" icon={<ArrowUpRight size={17} />} />
@@ -484,6 +621,58 @@ function ParsePreview({
   );
 }
 
+function PendingQueue({
+  items,
+  onUse,
+  onRemove
+}: {
+  items: ParseResult[];
+  onUse: (index: number) => void;
+  onRemove: (index: number) => void;
+}) {
+  return (
+    <section className="panel pendingPanel">
+      <PanelHeader eyebrow="待确认队列" title="需要补充的信息" icon={<MessageSquareText size={17} />} />
+      <div className="pendingList">
+        {items.map((item, index) => (
+          <article className="pendingCard" key={`${item.rawActivity.activityTime}-${index}`}>
+            <div>
+              <StatusBadge tone="amber">{eventTypeLabel[item.structuredEvent.eventType]}</StatusBadge>
+              <strong>{item.rawActivity.rawText}</strong>
+              <span>请补充：{getNeededInfo(item).join("、")}</span>
+              <small>候选项目：{item.entityResolution.project.displayName ?? "未匹配到项目"}</small>
+            </div>
+            <div className="rowActions">
+              <button className="textButton" onClick={() => onUse(index)}>
+                补充
+              </button>
+              <button className="iconButton dangerButton" onClick={() => onRemove(index)} aria-label="移除待确认记录" title="移除">
+                <Trash2 size={15} />
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PendingMiniRow({ item, index, onUse }: { item: ParseResult; index: number; onUse: (index: number) => void }) {
+  return (
+    <article className="pendingRow">
+      <StatusBadge tone="amber">待确认</StatusBadge>
+      <div>
+        <strong>{eventTypeLabel[item.structuredEvent.eventType]}</strong>
+        <span>{item.rawActivity.rawText}</span>
+        <small>缺少：{getNeededInfo(item).join("、")}</small>
+      </div>
+      <button className="textButton" onClick={() => onUse(index)}>
+        补充
+      </button>
+    </article>
+  );
+}
+
 function EntityBox({ label, match }: { label: string; match: ParseResult["entityResolution"]["customer"] }) {
   return (
     <div className="entityBox">
@@ -508,9 +697,70 @@ function PanelHeader({ eyebrow, title, icon }: { eyebrow: string; title: string;
   );
 }
 
-function TaskRow({ task, project, compact = false }: { task: Task; project: Project; compact?: boolean }) {
+function TaskRow({
+  task,
+  project,
+  compact = false,
+  editingTaskId,
+  taskDraft,
+  onEdit,
+  onDraftChange,
+  onSave,
+  onCancel,
+  onComplete,
+  onDelete
+}: {
+  task: Task;
+  project: Project;
+  compact?: boolean;
+  editingTaskId: string | null;
+  taskDraft: { name: string; reason: string; dueDate: string };
+  onEdit: (task: Task) => void;
+  onDraftChange: (draft: { name: string; reason: string; dueDate: string }) => void;
+  onSave: (taskId: string) => void;
+  onCancel: () => void;
+  onComplete: (taskId: string) => void;
+  onDelete: (taskId: string) => void;
+}) {
+  const isEditing = editingTaskId === task.id;
+
+  if (isEditing) {
+    return (
+      <article className="taskRow editingTask">
+        <PriorityBadge priority={task.priority} />
+        <div className="taskEditForm">
+          <input
+            value={taskDraft.name}
+            onChange={(event) => onDraftChange({ ...taskDraft, name: event.target.value })}
+            aria-label="任务名称"
+          />
+          <textarea
+            value={taskDraft.reason}
+            onChange={(event) => onDraftChange({ ...taskDraft, reason: event.target.value })}
+            rows={2}
+            aria-label="任务原因"
+          />
+          <input
+            type="datetime-local"
+            value={taskDraft.dueDate}
+            onChange={(event) => onDraftChange({ ...taskDraft, dueDate: event.target.value })}
+            aria-label="任务截止时间"
+          />
+        </div>
+        <div className="rowActions">
+          <button className="iconButton" onClick={() => onSave(task.id)} aria-label="保存任务" title="保存">
+            <Save size={15} />
+          </button>
+          <button className="iconButton" onClick={onCancel} aria-label="取消编辑" title="取消">
+            <X size={15} />
+          </button>
+        </div>
+      </article>
+    );
+  }
+
   return (
-    <article className="taskRow">
+    <article className={`taskRow ${task.status === "Completed" ? "completedTask" : ""}`}>
       <PriorityBadge priority={task.priority} />
       <div>
         <strong>{task.name}</strong>
@@ -520,7 +770,176 @@ function TaskRow({ task, project, compact = false }: { task: Task; project: Proj
         {!compact ? <small>{task.reason}</small> : null}
       </div>
       <time>{formatShortDate(task.dueDate)}</time>
+      <div className="rowActions">
+        {task.status !== "Completed" ? (
+          <button className="iconButton" onClick={() => onComplete(task.id)} aria-label="完成任务" title="完成">
+            <CheckCircle2 size={15} />
+          </button>
+        ) : null}
+        <button className="iconButton" onClick={() => onEdit(task)} aria-label="编辑任务" title="编辑">
+          <Pencil size={15} />
+        </button>
+        <button className="iconButton dangerButton" onClick={() => onDelete(task.id)} aria-label="删除任务" title="删除">
+          <Trash2 size={15} />
+        </button>
+      </div>
     </article>
+  );
+}
+
+function CustomerManagement({
+  workspace,
+  selectedCustomer,
+  onSelectCustomer,
+  countryById,
+  productById,
+  onMarkOrderPaid
+}: {
+  workspace: WorkspaceData;
+  selectedCustomer: Customer;
+  onSelectCustomer: (customerId: string) => void;
+  countryById: Map<string, Country>;
+  productById: Map<string, Product>;
+  onMarkOrderPaid: (orderId: string) => void;
+}) {
+  const metrics = getCustomerMetrics(selectedCustomer, workspace);
+  const country = countryById.get(selectedCustomer.countryId);
+  const projects = workspace.projects.filter((project) => project.customerId === selectedCustomer.id);
+  const inventory = workspace.inventory.filter((item) => item.customerId === selectedCustomer.id);
+  const primaryCurrency = metrics.paidOrders[0]?.currency ?? workspace.orders.find((order) => order.customerId === selectedCustomer.id)?.currency ?? "USD";
+
+  return (
+    <section className="panel customerPanel" id="customers">
+      <PanelHeader eyebrow="客户管理" title="客户经营视图" icon={<Users size={17} />} />
+      <div className="customerLayout">
+        <div className="customerList">
+          {workspace.customers.map((customer) => {
+            const itemMetrics = getCustomerMetrics(customer, workspace);
+            return (
+              <button
+                key={customer.id}
+                className={customer.id === selectedCustomer.id ? "customerButton active" : "customerButton"}
+                onClick={() => onSelectCustomer(customer.id)}
+              >
+                <strong>{customer.companyName}</strong>
+                <span>
+                  {countryById.get(customer.countryId)?.chineseName} · 库存 {itemMetrics.inventoryQty}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="customerDetail">
+          <div className="customerHero">
+            <div>
+              <p className="eyebrow">客户详情</p>
+              <h2>{selectedCustomer.companyName}</h2>
+              <span>
+                {country?.chineseName} / {country?.region} · 等级 {selectedCustomer.tier}
+              </span>
+            </div>
+            <StatusBadge tone={selectedCustomer.investmentLevel === "High" ? "green" : "amber"}>投入 {selectedCustomer.investmentLevel}</StatusBadge>
+          </div>
+
+          <div className="customerMetrics">
+            <Metric label="库存" value={metrics.inventoryQty} tone={metrics.inventoryQty > 150 ? "amber" : "blue"} />
+            <Metric label="本季度已付款数量" value={metrics.paidQuarterQty} />
+            <Metric label="今年已付款数量" value={metrics.paidYearQty} />
+            <div className="metric moneyMetric">
+              <span>成交均价</span>
+              <strong>{metrics.averagePaidUnitPrice ? formatCurrency(metrics.averagePaidUnitPrice, primaryCurrency) : "待确认"}</strong>
+            </div>
+          </div>
+
+          <div className="customerInfoGrid">
+            <InfoBox title="地区" value={`${country?.chineseName ?? "-"} · ${country?.timezone ?? "-"}`} />
+            <InfoBox title="价格" value={metrics.averagePaidUnitPrice ? `均价 ${formatCurrency(metrics.averagePaidUnitPrice, primaryCurrency)}` : "暂无已付款订单"} />
+            <InfoBox title="渠道" value={[...selectedCustomer.channelCapability, ...new Set(metrics.paidOrders.map((order) => order.channel))].join(" / ")} />
+            <InfoBox title="项目" value={`${projects.length} 个项目，当前 ${projects.filter((project) => project.stageStatus === "Active").length} 个活跃`} />
+          </div>
+
+          <div className="customerSubgrid">
+            <section>
+              <h3>库存明细</h3>
+              <div className="miniTable">
+                {inventory.map((item) => (
+                  <div key={item.id}>
+                    <span>{productById.get(item.productId)?.name ?? item.productId}</span>
+                    <strong>{item.quantity}</strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <h3>每季度订单</h3>
+              <div className="miniTable">
+                {metrics.quarterly.length ? (
+                  metrics.quarterly.map((item) => (
+                    <div key={item.quarter}>
+                      <span>{item.quarter}</span>
+                      <strong>
+                        {item.quantity} · {formatCurrency(item.amount, primaryCurrency)}
+                      </strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无已付款订单" />
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3>每年订单</h3>
+              <div className="miniTable">
+                {metrics.yearly.length ? (
+                  metrics.yearly.map((item) => (
+                    <div key={item.year}>
+                      <span>{item.year}</span>
+                      <strong>
+                        {item.quantity} · {formatCurrency(item.amount, primaryCurrency)}
+                      </strong>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无已付款订单" />
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3>待付款订单</h3>
+              <div className="miniTable">
+                {metrics.pendingOrders.length ? (
+                  metrics.pendingOrders.map((order) => (
+                    <div key={order.id}>
+                      <span>
+                        {productById.get(order.productId)?.name ?? order.productId} · {order.quantity}
+                      </span>
+                      <button className="textButton" onClick={() => onMarkOrderPaid(order.id)}>
+                        标记已付款
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyLine text="暂无待付款订单" />
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function InfoBox({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="infoBox">
+      <span>{title}</span>
+      <strong>{value}</strong>
+    </div>
   );
 }
 
@@ -593,6 +1012,7 @@ function readLocalState(): PersistedState | null {
     return {
       activities: Array.isArray(parsed.activities) ? parsed.activities : [],
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       pendingParses: Array.isArray(parsed.pendingParses) ? parsed.pendingParses : []
     };
   } catch {
@@ -600,3 +1020,21 @@ function readLocalState(): PersistedState | null {
   }
 }
 
+function getNeededInfo(result: ParseResult) {
+  const items = [
+    ...result.writePolicy.confirmationQuestions,
+    ...(result.entityResolution.project.confidence < 0.6 ? ["项目名称或客户+产品"] : []),
+    ...(result.entityResolution.customer.confidence < 0.6 ? ["客户名称"] : []),
+    ...(result.entityResolution.product.confidence < 0.6 ? ["产品型号"] : []),
+    ...result.structuredEvent.missingInfo
+  ];
+
+  return [...new Set(items)].slice(0, 6);
+}
+
+function toDateTimeLocal(isoDate: string) {
+  const date = new Date(isoDate);
+  const offset = date.getTimezoneOffset();
+  const local = new Date(date.getTime() - offset * 60_000);
+  return local.toISOString().slice(0, 16);
+}

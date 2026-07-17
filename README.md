@@ -1,6 +1,6 @@
 # Overseas BD AI Operating System V1
 
-当前状态：Phase 1B，中文 AI 工作台、规则引擎、AI 快速输入、本地确认写入闭环。
+当前状态：Phase 1C，本地客户管理、任务可编辑、待确认队列优化、订单付款统计闭环。
 
 本阶段不进入正式编码，目标是先确认以下四件事：
 
@@ -30,6 +30,7 @@
 - 自动测试覆盖 5 个核心自然语言场景。
 - [Phase 1 状态与接入清单](outputs/phase1_status.md)
 - [Phase 1B 中文界面与本地写入](outputs/phase1b_status.md)
+- [Phase 1C 体验修复与客户管理](outputs/phase1c_status.md)
 
 ## 本地运行
 
@@ -57,6 +58,7 @@ npm run build
 - `v0.1-phase0`: 架构、数据模型、规则引擎、原型确认版。
 - `v0.2-phase1-base`: 本地 Dashboard、任务系统、AI 输入入口、规则引擎。
 - `v0.3-phase1b-cn-local-write`: 中文界面、本地 Activity/Task 写入、待确认队列。
+- `v0.4-phase1c-customer-task-loop`: 待确认队列、任务编辑删除、客户管理、订单付款计入统计。
 - `v0.3-phase1-briefing`: 今日 AI Briefing、提醒、知识沉淀。
 - `v0.4-phase2-growth`: Pipeline、风险分析、客户表单、客户评分。
 - `v1.0`: 可每日稳定使用的 Overseas BD AI Operating System。

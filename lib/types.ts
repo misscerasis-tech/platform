@@ -98,6 +98,27 @@ export interface Customer {
   investmentLevel: "High" | "Medium" | "Low" | "Unknown";
 }
 
+export interface CustomerInventory {
+  id: string;
+  customerId: string;
+  productId: string;
+  quantity: number;
+  updatedAt: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  customerId: string;
+  productId: string;
+  orderDate: string;
+  paidAt: string | null;
+  status: "Draft" | "Confirmed" | "Paid" | "Shipped" | "Cancelled";
+  quantity: number;
+  amount: number;
+  currency: "USD" | "EUR" | "CNY";
+  channel: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -186,6 +207,8 @@ export interface WorkspaceData {
   countries: Country[];
   products: Product[];
   customers: Customer[];
+  inventory: CustomerInventory[];
+  orders: OrderRecord[];
   projects: Project[];
   activities: ActivityRecord[];
   tasks: Task[];

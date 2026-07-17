@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { parseJsonArray, parseJsonObject } from "@/lib/json";
 import { seedWorkspace } from "@/lib/seed";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type {
   ActivityRecord,
   BusinessEventRecord,
@@ -46,7 +48,9 @@ export async function getDashboardWorkspace() {
       agentRunRows,
       riskRows,
       marketRows,
-      knowledgeRows
+      knowledgeRows,
+      jobRows,
+      briefingRows
     ] = await Promise.all([
       prisma.country.findMany({ where: { deletedAt: null }, orderBy: { id: "asc" } }),
       prisma.product.findMany({ where: { deletedAt: null }, orderBy: { id: "asc" } }),
@@ -64,7 +68,9 @@ export async function getDashboardWorkspace() {
       prisma.agentRun.findMany({ where: { deletedAt: null }, orderBy: { startedAt: "desc" }, take: 20 }),
       prisma.riskEvent.findMany({ where: { deletedAt: null }, orderBy: { dueDate: "asc" } }),
       prisma.marketEvent.findMany({ where: { deletedAt: null }, orderBy: { eventDate: "asc" } }),
-      prisma.knowledgeItem.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" } })
+      prisma.knowledgeItem.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" } }),
+      prisma.jobQueue.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" }, take: 20 }),
+      prisma.briefingRecord.findMany({ where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 10 })
     ]);
 
     if (!countryRows.length && !productRows.length && !customerRows.length) return seedWorkspace;
@@ -108,7 +114,10 @@ export async function getDashboardWorkspace() {
       entityStatus: entityStatus(customer.entityStatus),
       aliases: parseJsonArray<string>(customer.aliases),
       missingFields: parseJsonArray<string>(customer.missingFields),
-      confidence: customer.confidence
+      confidence: customer.confidence,
+      originalMention: parseJsonArray<string>(customer.aliases)[0] ?? customer.companyName,
+      dataSource: isDemoId(customer.id) ? "seed" : customer.sourceEventId ? "user" : "agent",
+      isDemo: isDemoId(customer.id)
     }));
 
     const contacts: ContactRecord[] = contactRows.map((contact) => ({
@@ -118,7 +127,11 @@ export async function getDashboardWorkspace() {
       role: contact.role,
       decisionRole: contact.decisionRole,
       entityStatus: entityStatus(contact.entityStatus),
-      missingFields: parseJsonArray<string>(contact.missingFields)
+      missingFields: parseJsonArray<string>(contact.missingFields),
+      originalMention: parseJsonArray<string>(contact.aliases)[0] ?? contact.name,
+      confidence: contact.confidence,
+      dataSource: isDemoId(contact.id) ? "seed" : contact.sourceEventId ? "user" : "agent",
+      isDemo: isDemoId(contact.id)
     }));
 
     const inventory: CustomerInventory[] = inventoryRows.map((item) => ({
@@ -147,7 +160,9 @@ export async function getDashboardWorkspace() {
       shipmentDate: order.shipmentDate?.toISOString() ?? null,
       trackingNumber: order.trackingNumber,
       customerNotifiedAt: order.customerNotifiedAt?.toISOString() ?? null,
-      workflowInstanceId: order.workflowInstanceId
+      workflowInstanceId: order.workflowInstanceId,
+      dataSource: isDemoId(order.id) ? "seed" : order.sourceEventId ? "user" : "agent",
+      isDemo: isDemoId(order.id)
     }));
 
     const projects: Project[] = projectRows.map((project) => ({
@@ -185,7 +200,10 @@ export async function getDashboardWorkspace() {
       dueDate: (task.dueAt ?? task.createdAt).toISOString(),
       deadlineType: task.hardDeadline ? "Hard Deadline" : "Recommended Follow-up",
       reminderLevel: reminderLevel(task.reminderLevel),
-      reason: task.reminderReason ?? "由业务事件自动生成"
+      reason: task.reminderReason ?? "由业务事件自动生成",
+      dataSource: isDemoId(task.id) ? "seed" : task.sourceEventId ? "user" : "agent",
+      isDemo: isDemoId(task.id),
+      history: parseJsonArray<string>(task.history)
     }));
 
     const businessEvents: BusinessEventRecord[] = eventRows.map((event) => ({
@@ -319,7 +337,19 @@ export async function getDashboardWorkspace() {
       eventDate: event.eventDate.toISOString(),
       prepStartDate: event.prepStartDate.toISOString(),
       importance: event.importance as MarketEvent["importance"],
-      suggestedAction: event.suggestedAction
+      suggestedAction: event.suggestedAction,
+      sourceName: isDemoId(event.id) ? "演示种子数据" : "内部规则",
+      sourceUrl: null,
+      publishedAt: null,
+      fetchedAt: event.createdAt.toISOString(),
+      verifiedAt: null,
+      credibilityStatus: isExpired(event.eventDate) ? "expired" : isDemoId(event.id) ? "mock" : "inferred",
+      confidence: isDemoId(event.id) ? 0.45 : 0.62,
+      expiresAt: event.eventDate.toISOString(),
+      recommendedPrepDays: prepDays(event.prepStartDate, event.eventDate),
+      relatedCustomerIds: [],
+      dataSource: isDemoId(event.id) ? "seed" : "agent",
+      isDemo: isDemoId(event.id)
     }));
 
     const knowledge: KnowledgeItem[] = knowledgeRows.map((item) => ({
@@ -329,10 +359,20 @@ export async function getDashboardWorkspace() {
       summary: item.summary,
       relatedProjectId: item.relatedProjectId ?? undefined,
       relatedCountryId: item.relatedCountryId ?? undefined,
-      status: item.status as KnowledgeItem["status"]
+      status: item.status as KnowledgeItem["status"],
+      sourceName: isDemoId(item.id) ? "演示种子数据" : "内部经验",
+      sourceUrl: null,
+      fetchedAt: item.createdAt.toISOString(),
+      verifiedAt: null,
+      credibilityStatus: isDemoId(item.id) ? "mock" : "internal_experience",
+      confidence: isDemoId(item.id) ? 0.48 : 0.7,
+      dataSource: isDemoId(item.id) ? "seed" : "agent",
+      isDemo: isDemoId(item.id)
     }));
 
-    return { countries, products, customers, contacts, inventory, orders, projects, activities, businessEvents, workflows, meetings, checkpoints, recommendations, agentRuns, tasks, risks, marketEvents, knowledge };
+    const systemStatus = buildSystemStatus({ agentRuns, jobRows, briefingRows });
+
+    return { countries, products, customers, contacts, inventory, orders, projects, activities, businessEvents, workflows, meetings, checkpoints, recommendations, agentRuns, tasks, risks, marketEvents, knowledge, systemStatus };
   } catch {
     return seedWorkspace;
   }
@@ -450,4 +490,50 @@ function legacyEventType(value: string): ActivityRecord["eventType"] {
   if (value.includes("CONTRACT")) return "Contract Review";
   if (value.includes("SAMPLE")) return "Sample Request";
   return "Customer Reply";
+}
+
+function isDemoId(id: string) {
+  return /^(MKT|PRD|CUS|CON|ORD|PRJ|TSK|RSK|MCE|KNO)-/.test(id);
+}
+
+function isExpired(date: Date) {
+  return date.getTime() < Date.now();
+}
+
+function prepDays(prepStartDate: Date, eventDate: Date) {
+  return Math.max(0, Math.round((eventDate.getTime() - prepStartDate.getTime()) / (24 * 60 * 60 * 1000)));
+}
+
+function buildSystemStatus(input: {
+  agentRuns: Array<{ startedAt: string; agentType: string }>;
+  jobRows: Array<{ status: string; updatedAt: Date; lastError: string | null }>;
+  briefingRows: Array<{ createdAt: Date }>;
+}): import("@/lib/types").SystemStatus {
+  const databaseUrl = process.env.DATABASE_URL ?? "";
+  const hasOpenAiKey = Boolean(process.env.OPENAI_API_KEY);
+  const aiEnabled = process.env.AI_ENABLED === "true";
+  const dryRun = process.env.AI_DRY_RUN !== "false";
+  const feishuConfigured = Boolean(process.env.FEISHU_APP_ID && process.env.FEISHU_APP_SECRET && process.env.FEISHU_BOT_WEBHOOK_URL);
+  const extensionBuilt = existsSync(join(process.cwd(), "dist", "bd-capture-extension", "manifest.json"));
+  const extensionSource = existsSync(join(process.cwd(), "extensions", "bd-capture-extension", "manifest.json"));
+  const latestAgentRun = input.agentRuns[0]?.startedAt ?? null;
+  const latestBriefing = input.briefingRows[0]?.createdAt?.toISOString() ?? null;
+  const hasFailedJob = input.jobRows.some((job) => job.status === "failed" || job.lastError);
+  const hasRunningJob = input.jobRows.some((job) => job.status === "running");
+  const hasQueuedJob = input.jobRows.some((job) => job.status === "queued");
+
+  return {
+    database: "connected",
+    databaseMode: databaseUrl.startsWith("file:") ? "sqlite" : databaseUrl.startsWith("postgres") ? "postgresql" : "unknown",
+    openAI: aiEnabled && hasOpenAiKey && !dryRun ? "live" : aiEnabled || dryRun ? "mock" : "disabled",
+    scheduler: latestAgentRun && Date.now() - new Date(latestAgentRun).getTime() < 90 * 60 * 1000 ? "running" : "stopped",
+    jobQueue: hasFailedJob ? "error" : hasRunningJob ? "running" : hasQueuedJob ? "queued" : "idle",
+    marketResearch: process.env.MARKET_RESEARCH_ENABLED === "true" ? "live" : "mock",
+    feishu: feishuConfigured ? "connected" : "not_configured",
+    browserExtension: extensionBuilt ? "available" : extensionSource ? "not_built" : "not_developed",
+    lastAgentRun: latestAgentRun,
+    lastBriefingRun: latestBriefing,
+    lastResearchRun: input.agentRuns.find((run) => run.agentType === "market_intelligence")?.startedAt ?? null,
+    lastSyncTime: null
+  };
 }

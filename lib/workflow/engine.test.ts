@@ -51,6 +51,20 @@ describe("context-aware BD workflow engine", () => {
     expect(contacts[0].decisionRole).toBe("Decision Maker");
   });
 
+  it("preserves the original Chinese contact mention when customer is unknown", async () => {
+    const repo = emptyRepo();
+    const result = await processBusinessInput(repo, {
+      rawText: "下周联系邹总",
+      source: "manual",
+      occurredAt: baseDate
+    });
+
+    const contacts = await repo.listContacts();
+    expect(contacts[0].name).toBe("邹总");
+    expect(result.checkpoints[0]?.prompt).toContain("邹总");
+    expect(result.checkpoints[0]?.prompt).not.toContain("待确认联系人");
+  });
+
   it("links a follow-up meeting input to the existing pending meeting", async () => {
     const repo = emptyRepo();
     await processBusinessInput(repo, {

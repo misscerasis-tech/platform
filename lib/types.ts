@@ -100,6 +100,9 @@ export interface Customer {
   aliases?: string[];
   missingFields?: string[];
   confidence?: number;
+  originalMention?: string;
+  dataSource?: "seed" | "user" | "agent" | "import";
+  isDemo?: boolean;
 }
 
 export interface ContactRecord {
@@ -110,6 +113,10 @@ export interface ContactRecord {
   decisionRole: string | null;
   entityStatus: "confirmed" | "provisional" | "needs_review" | "merged" | "archived";
   missingFields: string[];
+  originalMention?: string;
+  confidence?: number;
+  dataSource?: "seed" | "user" | "agent" | "import";
+  isDemo?: boolean;
 }
 
 export interface CustomerInventory {
@@ -139,6 +146,8 @@ export interface OrderRecord {
   trackingNumber?: string | null;
   customerNotifiedAt?: string | null;
   workflowInstanceId?: string | null;
+  dataSource?: "seed" | "user" | "agent" | "import";
+  isDemo?: boolean;
 }
 
 export interface Project {
@@ -177,6 +186,9 @@ export interface Task {
   deadlineType: "Hard Deadline" | "Recommended Follow-up";
   reminderLevel: "Normal" | "Important" | "Risk Alert";
   reason: string;
+  dataSource?: "seed" | "user" | "agent" | "import";
+  isDemo?: boolean;
+  history?: string[];
 }
 
 export interface BusinessEventRecord {
@@ -320,16 +332,51 @@ export interface MarketEvent {
   prepStartDate: string;
   importance: "High" | "Medium" | "Low";
   suggestedAction: string;
+  sourceName?: string;
+  sourceUrl?: string | null;
+  publishedAt?: string | null;
+  fetchedAt?: string | null;
+  verifiedAt?: string | null;
+  credibilityStatus?: "verified" | "sourced" | "inferred" | "internal_experience" | "needs_verification" | "expired" | "mock";
+  confidence?: number;
+  expiresAt?: string | null;
+  recommendedPrepDays?: number;
+  relatedCustomerIds?: string[];
+  dataSource?: "seed" | "user" | "agent" | "import";
+  isDemo?: boolean;
 }
 
 export interface KnowledgeItem {
   id: string;
   title: string;
-  type: "Customer" | "Country" | "Product" | "Objection" | "Template" | "Lesson";
+  type: "Customer" | "Country" | "Product" | "Objection" | "Template" | "Lesson" | "Market" | "AI Trend";
   summary: string;
   relatedProjectId?: string;
   relatedCountryId?: string;
   status: "Active" | "Needs Review" | "Deprecated";
+  sourceName?: string;
+  sourceUrl?: string | null;
+  fetchedAt?: string | null;
+  verifiedAt?: string | null;
+  credibilityStatus?: "verified" | "sourced" | "inferred" | "internal_experience" | "needs_verification" | "expired" | "mock";
+  confidence?: number;
+  dataSource?: "seed" | "user" | "agent" | "import";
+  isDemo?: boolean;
+}
+
+export interface SystemStatus {
+  database: "connected" | "disconnected";
+  databaseMode: "sqlite" | "postgresql" | "unknown";
+  openAI: "live" | "mock" | "disabled";
+  scheduler: "running" | "stopped";
+  jobQueue: "running" | "queued" | "error" | "idle";
+  marketResearch: "live" | "mock" | "disabled";
+  feishu: "connected" | "not_configured" | "error";
+  browserExtension: "available" | "not_built" | "not_developed" | "installed_unknown";
+  lastAgentRun?: string | null;
+  lastBriefingRun?: string | null;
+  lastResearchRun?: string | null;
+  lastSyncTime?: string | null;
 }
 
 export interface WorkspaceData {
@@ -351,6 +398,7 @@ export interface WorkspaceData {
   risks: RiskEvent[];
   marketEvents: MarketEvent[];
   knowledge: KnowledgeItem[];
+  systemStatus: SystemStatus;
 }
 
 export interface EntityMatch {

@@ -133,8 +133,9 @@ async function handleMeeting(
   matchedCustomer: DbCustomer | null,
   matchedContact: DbContact | null
 ) {
-  const customer = matchedCustomer ?? await createProvisionalCustomer(repo, result, event, extracted.customerName ?? extracted.countryName ?? "未命名客户", ["国家/地区"]);
-  const contact = matchedContact ?? await createProvisionalContact(repo, result, event, extracted.contactName ?? "待确认联系人", customer.id);
+  const fallbackContactName = extractFallbackMention(event.rawText) ?? "待确认对象";
+  const customer = matchedCustomer ?? await createProvisionalCustomer(repo, result, event, extracted.customerName ?? extracted.countryName ?? "客户待关联", ["客户关系"]);
+  const contact = matchedContact ?? await createProvisionalContact(repo, result, event, extracted.contactName ?? fallbackContactName, customer.id);
   const existing = (await repo.listMeetings()).find((meeting) => meeting.contactId === contact.id && ["intent_created", "time_pending"].includes(meeting.status));
 
   if (existing) {
@@ -288,7 +289,7 @@ async function handleOrder(repo: WorkflowRepository, result: ProcessResult, even
 
   const context = await repo.getContext(event.rawText);
   const customerMatch = resolveCustomer(context, extracted);
-  const customer = customerMatch.entity ?? await createProvisionalCustomer(repo, result, event, extracted.customerName ?? extracted.countryName ?? "临时客户", ["正式客户名称", "产品"]);
+  const customer = customerMatch.entity ?? await createProvisionalCustomer(repo, result, event, extracted.customerName ?? extracted.countryName ?? "客户待关联", ["正式客户名称", "产品"]);
   const workflow = await repo.createWorkflow(makeWorkflow({ workflowType: "order", status: "active", relatedCustomerId: customer.id, sourceEventId: event.id }));
   const order = await repo.createOrder(makeOrder({
     customerId: customer.id,
@@ -334,6 +335,20 @@ function classifyEvent(rawText: string) {
   if (/下订单|订单|订了|采购/.test(rawText) && /\d+\s*台/.test(rawText)) return "ORDER_CREATED";
   if (/会议|约会|约\s*[A-Za-z]|见面/.test(rawText)) return /跟进/.test(rawText) ? "FOLLOW_UP_REQUESTED" : "MEETING_INTENT_CREATED";
   return "FOLLOW_UP_REQUESTED";
+}
+
+function extractFallbackMention(rawText: string) {
+  const patterns = [
+    /(?:联系|找|跟进)\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,20})(?:，|,|。|\.|\s|$)/i,
+    /和\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,20})\s*(?:约|会议|见面)/i,
+    /约(?!会)\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,20}?)(?:会议|见面|，|,|\s|$)/i
+  ];
+  for (const pattern of patterns) {
+    const match = rawText.match(pattern);
+    const cleaned = match?.[1]?.replace(/下周|约|联系|找|跟进|会议|见面|具体时间/g, "").trim();
+    if (cleaned) return cleaned;
+  }
+  return undefined;
 }
 
 function makeEvent(input: ProcessInput, occurredAt: Date, eventType: string, parsedEntities: unknown, log: string[]): DbBusinessEvent {

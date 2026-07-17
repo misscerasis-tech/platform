@@ -3,12 +3,31 @@ import { makeId } from "@/lib/id";
 import { toJson } from "@/lib/json";
 import { executeAgentTool } from "./tools";
 
-export type RecommendationAction = "viewed" | "accept" | "create_task" | "done" | "not_done" | "snooze" | "dismiss" | "ignore_type";
+export type RecommendationAction = "viewed" | "accept" | "create_task" | "done" | "not_done" | "snooze" | "dismiss" | "ignore_type" | "inaccurate";
 
 export async function actOnRecommendation(input: { recommendationId: string; action: RecommendationAction; snoozeUntil?: Date; note?: string }) {
   const recommendation = await prisma.recommendation.findUniqueOrThrow({ where: { id: input.recommendationId } });
 
   if (input.action === "viewed") return updateStatus(recommendation.id, "viewed", input.note);
+  if (input.action === "inaccurate") {
+    await prisma.auditLog.create({
+      data: {
+        id: makeId("aud"),
+        entityType: "RecommendationFeedback",
+        entityId: recommendation.id,
+        action: "judgment_inaccurate",
+        beforeValue: toJson(recommendation),
+        afterValue: toJson({
+          recommendationId: recommendation.id,
+          agentRunId: recommendation.sourceAgentRunId,
+          userFeedback: input.note ?? "用户判断不准确",
+          feedbackAt: new Date().toISOString()
+        }),
+        sourceEventId: recommendation.sourceAgentRunId
+      }
+    });
+    return updateStatus(recommendation.id, "dismissed", input.note ?? "判断不准确");
+  }
   if (input.action === "dismiss" || input.action === "ignore_type") return updateStatus(recommendation.id, "dismissed", input.note);
   if (input.action === "snooze") {
     return prisma.recommendation.update({

@@ -540,5 +540,19 @@ export const seedWorkspace: WorkspaceData = {
       relatedCountryId: "MKT-SA",
       status: "Active"
     }
-  ]
+  ],
+  systemStatus: {
+    database: "disconnected",
+    databaseMode: "unknown",
+    openAI: "mock",
+    scheduler: "stopped",
+    jobQueue: "idle",
+    marketResearch: "mock",
+    feishu: "not_configured",
+    browserExtension: "available",
+    lastAgentRun: null,
+    lastBriefingRun: null,
+    lastResearchRun: null,
+    lastSyncTime: null
+  }
 };

@@ -29,7 +29,11 @@ export function extractEntities(rawText: string): ExtractedEntities {
   const relationship = text.match(/([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40})\s*(?:是|说)\s*([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5\s-]{1,50})\s*(?:客户|的老板|老板|代理)/i);
   const contactName =
     relationship?.[1] ??
-    matchFirst(text, [/和\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40})\s*(?:约|会议|见面)/i, /约(?!会)\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40}?)(?:会议|见面|约会|，|,|\s|$)/i]) ??
+    matchFirst(text, [
+      /(?:联系|找|跟进)\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,20})(?:，|,|。|\.|\s|$)/i,
+      /和\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40})\s*(?:约|会议|见面)/i,
+      /约(?!会)\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40}?)(?:会议|见面|约会|，|,|\s|$)/i
+    ]) ??
     matchFirst(text, [/([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{1,40})\s*是/]);
 
   const explicitCustomer =
@@ -140,7 +144,8 @@ function cleanupCustomerName(value: string | undefined, countryName: string | un
 
 function cleanupContactName(value: string | undefined) {
   if (!value) return undefined;
-  return value.replace(/下周|约|和|跟进|会议|见面|约会|的具体时间/g, "").trim();
+  const cleaned = value.replace(/下周|约|和|联系|找|跟进|会议|见面|约会|的具体时间|具体时间/g, "").trim();
+  return cleaned || undefined;
 }
 
 export function normalize(value: string) {

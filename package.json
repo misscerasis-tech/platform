@@ -1,6 +1,6 @@
 {
   "name": "overseas-bd-ai-operating-system-v1",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,9 +11,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20260717123000_phase1d_context_workflow/migration.sql && prisma generate",
+    "db:migrate": "node scripts/apply-migrations.mjs",
     "db:seed": "prisma db seed",
-    "db:reset": "prisma migrate reset --force"
+    "db:reset": "prisma migrate reset --force",
+    "agent:tick": "tsx scripts/agent-tick.mjs",
+    "agent:loop": "tsx scripts/agent-loop.mjs",
+    "agent:eval": "vitest run lib/agent/evals.test.ts",
+    "plugin:build": "node scripts/build-extension.mjs"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"
@@ -33,6 +37,7 @@
     "@types/react-dom": "^19.0.0",
     "eslint": "^10.7.0",
     "prisma": "^6.19.0",
+    "tsx": "^4.23.1",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.64.0",
     "vitest": "^4.1.10"

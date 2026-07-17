@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDashboardWorkspace } from "@/lib/db/workspace";
+import { enqueueBusinessEventAgentRun } from "@/lib/agent/scheduler";
 import { processBusinessInput } from "@/lib/workflow/engine";
 import { PrismaWorkflowRepository } from "@/lib/workflow/prisma-repository";
 
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     occurredAt: body.occurredAt || body.capturedAt ? new Date(body.occurredAt ?? body.capturedAt!) : new Date(),
     optionalContext: body.optionalContext
   });
+  await enqueueBusinessEventAgentRun(result.event.id);
   const workspace = await getDashboardWorkspace();
 
   return NextResponse.json({ result, workspace });

@@ -241,6 +241,45 @@ export interface CheckpointRecord {
   payload: Record<string, unknown>;
 }
 
+export interface RecommendationRecord {
+  id: string;
+  recommendationType: string;
+  title: string;
+  observation: string;
+  reason: string;
+  recommendedAction: string;
+  consequenceIfIgnored: string;
+  relatedCustomerId: string | null;
+  relatedProjectId: string | null;
+  relatedOrderId: string | null;
+  relatedMarketEventId: string | null;
+  priority: Priority;
+  confidence: number;
+  actionableBySystem: boolean;
+  approvalLevel: "auto" | "confirm" | "manual_only";
+  suggestedDueAt: string | null;
+  expiresAt: string | null;
+  status: "new" | "viewed" | "accepted" | "dismissed" | "snoozed" | "executed" | "expired";
+  deduplicationKey: string;
+  sourceAgentRunId: string | null;
+  evidence: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentRunRecord {
+  id: string;
+  agentType: string;
+  triggerType: string;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  reasoningSummary: string;
+  proposedActions: unknown[];
+  executedActions: unknown[];
+  nextRunAt: string | null;
+}
+
 export interface ActivityRecord {
   id: string;
   rawText: string;
@@ -306,6 +345,8 @@ export interface WorkspaceData {
   workflows: WorkflowRecord[];
   meetings: MeetingRecord[];
   checkpoints: CheckpointRecord[];
+  recommendations: RecommendationRecord[];
+  agentRuns: AgentRunRecord[];
   tasks: Task[];
   risks: RiskEvent[];
   marketEvents: MarketEvent[];

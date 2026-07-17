@@ -87,6 +87,10 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
   const productById = useMemo(() => new Map(workspaceState.products.map((product) => [product.id, product])), [workspaceState.products]);
   const selectedCustomer = workspaceState.customers.find((customer) => customer.id === selectedCustomerId) ?? workspaceState.customers[0];
   const openCheckpoints = workspaceState.checkpoints.filter((checkpoint) => checkpoint.status === "open");
+  const activeRecommendations = workspaceState.recommendations
+    .filter((item) => item.status === "new" || item.status === "viewed")
+    .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || b.confidence - a.confidence)
+    .slice(0, 8);
 
   async function parseInput() {
     if (!rawText.trim()) return;
@@ -181,6 +185,36 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
     setToast("确认项已更新。");
   }
 
+  async function runAgentTick() {
+    const response = await fetch("/api/scheduler/tick", { method: "POST" });
+    if (!response.ok) {
+      setToast("Agent 主动检查失败，请稍后再试。");
+      return;
+    }
+    const payload = (await response.json()) as { workspace: WorkspaceData };
+    setWorkspaceState(payload.workspace);
+    setToast("Agent 已完成主动检查。");
+  }
+
+  async function actRecommendation(recommendationId: string, action: string) {
+    const response = await fetch("/api/recommendations/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        recommendationId,
+        action,
+        snoozeUntil: action === "snooze" ? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString() : undefined
+      })
+    });
+    if (!response.ok) {
+      setToast("建议操作失败，请稍后再试。");
+      return;
+    }
+    const payload = (await response.json()) as { workspace: WorkspaceData };
+    setWorkspaceState(payload.workspace);
+    setToast("AI 主动建议已更新。");
+  }
+
   const highRiskCount = workspaceState.risks.filter((risk) => risk.level === "High" || risk.level === "Critical").length;
   const dueTodayCount = workspaceState.tasks.filter((task) => daysUntil(task.dueDate) <= 0 && task.status !== "Completed").length;
   const waitingCount = workspaceState.tasks.filter((task) => task.status === "Waiting Customer" || task.status === "Waiting Internal").length;
@@ -192,7 +226,7 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
           <div className="brandMark">BD</div>
           <div>
             <strong>海外 BD OS</strong>
-            <span>Phase 1B</span>
+            <span>Phase 1E Agent Brain</span>
           </div>
         </div>
 
@@ -280,6 +314,13 @@ export function Dashboard({ workspace }: { workspace: WorkspaceData }) {
         </section>
 
         {openCheckpoints.length ? <CheckpointCenter workspace={workspaceState} checkpoints={openCheckpoints} onRespond={respondCheckpoint} /> : null}
+
+        <RecommendationPanel
+          workspace={workspaceState}
+          recommendations={activeRecommendations}
+          onAction={actRecommendation}
+          onRunAgent={runAgentTick}
+        />
 
         <section className="grid twoColumns">
           <div className="panel">
@@ -530,6 +571,91 @@ function WorkflowPreview({ result, onClose }: { result: WorkflowApiResult; onClo
       </div>
 
     </div>
+  );
+}
+
+function RecommendationPanel({
+  workspace,
+  recommendations,
+  onAction,
+  onRunAgent
+}: {
+  workspace: WorkspaceData;
+  recommendations: WorkspaceData["recommendations"];
+  onAction: (recommendationId: string, action: string) => void | Promise<void>;
+  onRunAgent: () => void | Promise<void>;
+}) {
+  const customerById = new Map(workspace.customers.map((customer) => [customer.id, customer]));
+  const orderById = new Map(workspace.orders.map((order) => [order.id, order]));
+  const latestRun = workspace.agentRuns[0];
+
+  return (
+    <section className="panel recommendationPanel">
+      <PanelHeader eyebrow="Agent Brain" title="AI 主动建议" icon={<Sparkles size={17} />} />
+      <div className="recommendationToolbar">
+        <span>
+          {latestRun ? `最近检查：${formatShortDate(latestRun.startedAt)} · ${agentTypeLabel(latestRun.agentType)}` : "尚未运行主动检查"}
+        </span>
+        <button className="secondaryButton compactButton" onClick={onRunAgent}>
+          立即主动检查
+        </button>
+      </div>
+      <div className="recommendationList">
+        {recommendations.length ? (
+          recommendations.map((item) => {
+            const customer = item.relatedCustomerId ? customerById.get(item.relatedCustomerId) : null;
+            const order = item.relatedOrderId ? orderById.get(item.relatedOrderId) : null;
+            return (
+              <article className="recommendationCard" key={item.id}>
+                <div className="recommendationMain">
+                  <div className="recommendationTitle">
+                    <PriorityBadge priority={item.priority} />
+                    <strong>{item.title}</strong>
+                  </div>
+                  <p>{item.observation}</p>
+                  <p>
+                    <b>为什么重要：</b>
+                    {item.reason}
+                  </p>
+                  <p>
+                    <b>建议动作：</b>
+                    {item.recommendedAction}
+                  </p>
+                  <p>
+                    <b>不处理风险：</b>
+                    {item.consequenceIfIgnored}
+                  </p>
+                  <small>
+                    {customer?.companyName ?? "未关联客户"}
+                    {order ? ` · 订单 ${order.quantity} 台` : ""} · 最晚 {item.suggestedDueAt ? formatShortDate(item.suggestedDueAt) : "待确认"} · 置信度 {Math.round(item.confidence * 100)}%
+                  </small>
+                  {item.evidence.length ? <small>判断依据：{item.evidence.join(" / ")}</small> : null}
+                </div>
+                <div className="recommendationActions">
+                  <StatusBadge tone={item.approvalLevel === "auto" ? "green" : item.approvalLevel === "confirm" ? "amber" : "red"}>
+                    {approvalLabel(item.approvalLevel)}
+                  </StatusBadge>
+                  <button className="textButton" onClick={() => onAction(item.id, "accept")}>
+                    接受建议
+                  </button>
+                  <button className="textButton" onClick={() => onAction(item.id, "create_task")}>
+                    创建任务
+                  </button>
+                  <button className="textButton" onClick={() => onAction(item.id, "snooze")}>
+                    延后
+                  </button>
+                  <button className="textButton" onClick={() => onAction(item.id, "dismiss")}>
+                    忽略
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        ) : (
+          <EmptyLine text="暂无高价值主动建议。可以点击立即主动检查。" />
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -1128,6 +1254,28 @@ function taskContextLabel(task: Task) {
   if (task.meetingId) return "会议任务";
   if (task.customerId) return "客户任务";
   return "业务任务";
+}
+
+function priorityRank(priority: Priority) {
+  return { P0: 0, P1: 1, P2: 2, P3: 3 }[priority];
+}
+
+function agentTypeLabel(agentType: string) {
+  const labels: Record<string, string> = {
+    bd_orchestrator: "BD 总控",
+    pipeline_coach: "项目推进教练",
+    order_operations: "订单运营",
+    customer_growth: "客户增长",
+    market_intelligence: "市场情报",
+    capture_agent: "信息捕获"
+  };
+  return labels[agentType] ?? agentType;
+}
+
+function approvalLabel(level: string) {
+  if (level === "auto") return "可自动执行";
+  if (level === "confirm") return "需确认";
+  return "只能手动";
 }
 
 function defaultTomorrowDateTime() {

@@ -387,6 +387,8 @@ export const seedWorkspace: WorkspaceData = {
   workflows: [],
   meetings: [],
   checkpoints: [],
+  recommendations: [],
+  agentRuns: [],
   tasks: [
     {
       id: "TSK-001",

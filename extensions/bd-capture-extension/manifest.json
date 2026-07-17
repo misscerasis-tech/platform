@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Overseas BD OS Capture",
+  "version": "0.6.0",
+  "description": "Capture selected text from Gmail, Outlook, WhatsApp Web, LinkedIn, Feishu Web, and generic web pages into Overseas BD OS.",
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting", "notifications"],
+  "host_permissions": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Send to BD OS"
+  },
+  "options_page": "options.html",
+  "commands": {
+    "send-selection-to-bd-os": {
+      "suggested_key": {
+        "default": "Alt+Shift+B",
+        "mac": "Alt+Shift+B"
+      },
+      "description": "Capture selected text to Overseas BD OS"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content-script.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

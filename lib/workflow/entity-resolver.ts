@@ -26,17 +26,21 @@ const countries = [
 
 export function extractEntities(rawText: string): ExtractedEntities {
   const text = rawText.trim();
+  const relationship = text.match(/([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40})\s*(?:是|说)\s*([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5\s-]{1,50})\s*(?:客户|的老板|老板|代理)/i);
   const contactName =
-    matchFirst(text, [/约\s*([A-Za-z][A-Za-z\s]{1,40})\s*(?:会议|见面|约会)?/i, /和\s*([A-Za-z][A-Za-z\s]{1,40})\s*(?:约|会议|见面)/i]) ??
-    matchFirst(text, [/([A-Za-z][A-Za-z\s]{1,40})\s*是/]);
+    relationship?.[1] ??
+    matchFirst(text, [/和\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40})\s*(?:约|会议|见面)/i, /约(?!会)\s*([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{0,40}?)(?:会议|见面|约会|，|,|\s|$)/i]) ??
+    matchFirst(text, [/([A-Za-z\u4e00-\u9fa5][A-Za-z\u4e00-\u9fa5\s]{1,40})\s*是/]);
 
-  const explicitCustomer = matchFirst(text, [/是\s*([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5\s-]{1,50})\s*客户/, /([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5\s-]{1,50})\s*客户/]);
+  const explicitCustomer =
+    relationship?.[2] ??
+    matchFirst(text, [/是\s*([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5\s-]{1,50})\s*客户/, /([A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9\u4e00-\u9fa5\s-]{1,50})\s*客户/]);
   const country = countries.find((item) => item.aliases.some((alias) => text.toLowerCase().includes(alias.toLowerCase())));
   const quantityMatch = text.match(/(\d+)\s*台/);
 
   return {
     customerName: cleanupCustomerName(explicitCustomer, country?.name),
-    contactName: contactName?.trim(),
+    contactName: cleanupContactName(contactName),
     countryName: country?.name,
     quantity: quantityMatch ? Number(quantityMatch[1]) : undefined,
     dateHint: text.includes("下周二") ? "下周二" : text.includes("下周") ? "下周" : undefined
@@ -132,6 +136,11 @@ function cleanupCustomerName(value: string | undefined, countryName: string | un
   const cleaned = value.replace(/下周|约|和|跟进|的|老板|表示|确认/g, "").trim();
   if (countryName && normalize(cleaned) === normalize(countryName)) return `${countryName}客户`;
   return cleaned;
+}
+
+function cleanupContactName(value: string | undefined) {
+  if (!value) return undefined;
+  return value.replace(/下周|约|和|跟进|会议|见面|约会|的具体时间/g, "").trim();
 }
 
 export function normalize(value: string) {

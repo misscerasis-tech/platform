@@ -16,6 +16,7 @@ import type {
   Priority,
   Product,
   Project,
+  RecommendationRecord,
   ProjectStage,
   RiskEvent,
   Task,
@@ -41,6 +42,8 @@ export async function getDashboardWorkspace() {
       workflowRows,
       meetingRows,
       checkpointRows,
+      recommendationRows,
+      agentRunRows,
       riskRows,
       marketRows,
       knowledgeRows
@@ -57,6 +60,8 @@ export async function getDashboardWorkspace() {
       prisma.workflowInstance.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" }, take: 80 }),
       prisma.meeting.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" }, take: 80 }),
       prisma.checkpoint.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" }, take: 80 }),
+      prisma.recommendation.findMany({ where: { deletedAt: null }, orderBy: [{ status: "asc" }, { updatedAt: "desc" }], take: 80 }),
+      prisma.agentRun.findMany({ where: { deletedAt: null }, orderBy: { startedAt: "desc" }, take: 20 }),
       prisma.riskEvent.findMany({ where: { deletedAt: null }, orderBy: { dueDate: "asc" } }),
       prisma.marketEvent.findMany({ where: { deletedAt: null }, orderBy: { eventDate: "asc" } }),
       prisma.knowledgeItem.findMany({ where: { deletedAt: null }, orderBy: { updatedAt: "desc" } })
@@ -257,6 +262,45 @@ export async function getDashboardWorkspace() {
       payload: parseJsonObject(checkpoint.payload)
     }));
 
+    const recommendations: RecommendationRecord[] = recommendationRows.map((recommendation) => ({
+      id: recommendation.id,
+      recommendationType: recommendation.recommendationType,
+      title: recommendation.title,
+      observation: recommendation.observation,
+      reason: recommendation.reason,
+      recommendedAction: recommendation.recommendedAction,
+      consequenceIfIgnored: recommendation.consequenceIfIgnored,
+      relatedCustomerId: recommendation.relatedCustomerId,
+      relatedProjectId: recommendation.relatedProjectId,
+      relatedOrderId: recommendation.relatedOrderId,
+      relatedMarketEventId: recommendation.relatedMarketEventId,
+      priority: priority(recommendation.priority),
+      confidence: recommendation.confidence,
+      actionableBySystem: recommendation.actionableBySystem,
+      approvalLevel: approvalLevel(recommendation.approvalLevel),
+      suggestedDueAt: recommendation.suggestedDueAt?.toISOString() ?? null,
+      expiresAt: recommendation.expiresAt?.toISOString() ?? null,
+      status: recommendationStatus(recommendation.status),
+      deduplicationKey: recommendation.deduplicationKey,
+      sourceAgentRunId: recommendation.sourceAgentRunId,
+      evidence: parseJsonArray<string>(recommendation.evidence),
+      createdAt: recommendation.createdAt.toISOString(),
+      updatedAt: recommendation.updatedAt.toISOString()
+    }));
+
+    const agentRuns = agentRunRows.map((run) => ({
+      id: run.id,
+      agentType: run.agentType,
+      triggerType: run.triggerType,
+      status: run.status,
+      startedAt: run.startedAt.toISOString(),
+      completedAt: run.completedAt?.toISOString() ?? null,
+      reasoningSummary: run.reasoningSummary,
+      proposedActions: parseJsonArray(run.proposedActions),
+      executedActions: parseJsonArray(run.executedActions),
+      nextRunAt: run.nextRunAt?.toISOString() ?? null
+    }));
+
     const risks: RiskEvent[] = riskRows.map((risk) => ({
       id: risk.id,
       projectId: risk.projectId,
@@ -288,7 +332,7 @@ export async function getDashboardWorkspace() {
       status: item.status as KnowledgeItem["status"]
     }));
 
-    return { countries, products, customers, contacts, inventory, orders, projects, activities, businessEvents, workflows, meetings, checkpoints, tasks, risks, marketEvents, knowledge };
+    return { countries, products, customers, contacts, inventory, orders, projects, activities, businessEvents, workflows, meetings, checkpoints, recommendations, agentRuns, tasks, risks, marketEvents, knowledge };
   } catch {
     return seedWorkspace;
   }
@@ -361,6 +405,15 @@ function stageStatus(value: string): Project["stageStatus"] {
 
 function priority(value: string): Priority {
   return value === "P0" || value === "P1" || value === "P3" ? value : "P2";
+}
+
+function approvalLevel(value: string): RecommendationRecord["approvalLevel"] {
+  return value === "confirm" || value === "manual_only" ? value : "auto";
+}
+
+function recommendationStatus(value: string): RecommendationRecord["status"] {
+  if (value === "viewed" || value === "accepted" || value === "dismissed" || value === "snoozed" || value === "executed" || value === "expired") return value;
+  return "new";
 }
 
 function healthLevel(value: string): Project["healthLevel"] {

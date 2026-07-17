@@ -36,6 +36,21 @@ describe("context-aware BD workflow engine", () => {
     expect(contacts[0].decisionRole).toBe("Decision Maker");
   });
 
+  it("extracts Chinese contact and customer relationship from meeting text", async () => {
+    const repo = emptyRepo();
+    await processBusinessInput(repo, {
+      rawText: "下周约 邹总会议，邹总 是巴西petbot代理-安然的老板",
+      source: "manual",
+      occurredAt: baseDate
+    });
+
+    const customers = await repo.listCustomers();
+    const contacts = await repo.listContacts();
+    expect(customers[0].companyName).toBe("巴西petbot代理-安然");
+    expect(contacts[0].name).toBe("邹总");
+    expect(contacts[0].decisionRole).toBe("Decision Maker");
+  });
+
   it("links a follow-up meeting input to the existing pending meeting", async () => {
     const repo = emptyRepo();
     await processBusinessInput(repo, {

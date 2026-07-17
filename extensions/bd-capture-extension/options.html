@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BD OS Capture 设置</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <p class="eyebrow">Overseas BD OS</p>
+        <h1>捕获插件设置</h1>
+      </header>
+
+      <label class="field">
+        <span>BD OS API 地址</span>
+        <input id="apiBase" type="url" placeholder="http://localhost:3000" />
+      </label>
+
+      <p class="hint">
+        本地开发默认使用 http://localhost:3000。生产部署后可改成你的正式工作台地址。
+      </p>
+
+      <div class="actions">
+        <button id="save" class="primary">保存</button>
+        <button id="reset">恢复默认</button>
+      </div>
+
+      <section id="status" class="result" hidden></section>
+    </main>
+
+    <script type="module" src="./options.js"></script>
+  </body>
+</html>

@@ -309,3 +309,144 @@ model KnowledgeItem {
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
 }
+
+model AgentRun {
+  id               String    @id
+  agentType        String
+  triggerType      String
+  triggerId        String?
+  status           String
+  startedAt        DateTime
+  completedAt      DateTime?
+  model            String?
+  inputContext     String    @default("{}")
+  reasoningSummary String    @default("")
+  proposedActions  String    @default("[]")
+  executedActions  String    @default("[]")
+  toolCalls        String    @default("[]")
+  tokenUsage       String    @default("{}")
+  estimatedCost    Float     @default(0)
+  latencyMs        Int       @default(0)
+  error            String?
+  nextRunAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+}
+
+model Recommendation {
+  id                   String    @id
+  recommendationType   String
+  title                String
+  observation          String
+  reason               String
+  recommendedAction    String
+  consequenceIfIgnored String
+  relatedCustomerId    String?
+  relatedProjectId     String?
+  relatedOrderId       String?
+  relatedMarketEventId String?
+  priority             String
+  confidence           Float
+  actionableBySystem   Boolean   @default(false)
+  approvalLevel        String
+  suggestedDueAt       DateTime?
+  expiresAt            DateTime?
+  status               String    @default("new")
+  deduplicationKey     String    @unique
+  sourceAgentRunId     String?
+  evidence             String    @default("[]")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+}
+
+model JobQueue {
+  id            String    @id
+  jobType       String
+  status        String    @default("queued")
+  payload       String    @default("{}")
+  runAt         DateTime
+  priority      Int       @default(5)
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(3)
+  lockedAt      DateTime?
+  lockedBy      String?
+  lastError     String?
+  idempotencyKey String   @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+}
+
+model PlaybookRecord {
+  id        String    @id
+  name      String
+  version   String
+  config    String
+  status    String    @default("active")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model MarketIntelligenceItem {
+  id                 String    @id
+  title              String
+  sourceName         String
+  sourceUrl          String
+  publishedAt        DateTime?
+  fetchedAt          DateTime
+  country            String?
+  topic              String
+  relatedProducts    String    @default("[]")
+  relatedCustomers   String    @default("[]")
+  relevanceScore     Float
+  actionabilityScore Float
+  timelinessScore    Float     @default(0)
+  commercialValue    Float     @default(0)
+  confidence         Float
+  summary            String
+  suggestedAction    String
+  expiresAt          DateTime?
+  status             String    @default("archive")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+}
+
+model ResearchArchive {
+  id              String    @id
+  marketItemId    String?
+  title           String
+  reasonArchived  String
+  rawPayload      String    @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+}
+
+model RuleProposal {
+  id               String    @id
+  proposedRule     String
+  evidence         String    @default("[]")
+  confidence       Float
+  affectedWorkflow String
+  expectedBenefit  String
+  status           String    @default("proposed")
+  sourceAgentRunId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+}
+
+model BriefingRecord {
+  id               String    @id
+  briefingType     String
+  title            String
+  content          String
+  sourceAgentRunId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+}
